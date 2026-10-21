@@ -98,6 +98,7 @@ it("keeps the OTP step after the sign-in page remounts", async () => {
   fireEvent.click(screen.getByRole("button", { name: /Continue with email/i }));
   expect(await screen.findByLabelText("Verification code")).toBeTruthy();
   expect(screen.getByText(/person@example.com/)).toBeTruthy();
+  expect(screen.queryByRole("link", { name: /Open Gmail/i })).toBeNull();
   expect(apiClient.post).toHaveBeenCalledWith("/auth/passwordless/start", {
     email: "person@example.com",
   });
@@ -106,4 +107,29 @@ it("keeps the OTP step after the sign-in page remounts", async () => {
   renderLogin();
   expect(await screen.findByLabelText("Verification code")).toBeTruthy();
   expect(screen.queryByLabelText("Email address")).toBeNull();
+});
+
+it("offers a direct inbox link after sending a code to Gmail", async () => {
+  vi.mocked(apiClient.get).mockRejectedValue(new AxiosError("No session"));
+  vi.mocked(apiClient.post).mockResolvedValue({ data: { message: "Sent" } });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={["/login"]}>
+        <Routes>
+          <Route element={<PublicRoute />}>
+            <Route path="/login" element={<AuthPage />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+
+  fireEvent.change(await screen.findByLabelText("Email address"), {
+    target: { value: "person@gmail.com" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /Continue with email/i }));
+  const link = await screen.findByRole("link", { name: "Open Gmail" });
+  expect(link.getAttribute("href")).toBe("https://mail.google.com/");
+  expect(link.getAttribute("target")).toBe("_blank");
+  expect(screen.getByLabelText("Verification code")).toBeTruthy();
 });
