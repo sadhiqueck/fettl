@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type ElementType, type FormEvent } from "react";
 import {
   Link,
   useLocation,
@@ -13,17 +13,35 @@ import { userKeys } from "@/shared/hooks/queryKeys";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
-import { GoogleIcon } from "@/shared/components/ui/icons";
+import {
+  AppleIcon,
+  GmailIcon,
+  GoogleIcon,
+  OutlookIcon,
+  YahooIcon,
+  ZohoIcon,
+} from "@/shared/components/ui/icons";
 import {
   clearPendingOtp,
   readPendingOtp,
   savePendingOtp,
   type PendingOtp,
 } from "@/features/auth/lib/pendingOtp";
-import { inboxLinkFor } from "@/features/auth/lib/inboxLink";
+import {
+  inboxLinkFor,
+  type InboxProvider,
+} from "@/features/auth/lib/inboxLink";
 
 const OTP_LIFETIME_MS = 15 * 60 * 1000;
 const RESEND_WAIT_MS = 62 * 1000;
+const INBOX_ICONS: Record<InboxProvider, ElementType> = {
+  gmail: GmailIcon,
+  outlook: OutlookIcon,
+  yahoo: YahooIcon,
+  icloud: AppleIcon,
+  zoho: ZohoIcon,
+  proton: Mail,
+};
 
 export default function AuthPage() {
   const signup = useLocation().pathname === "/signup";
@@ -41,6 +59,7 @@ export default function AuthPage() {
   const [now, setNow] = useState(Date.now);
   const sent = pending !== null;
   const inbox = pending ? inboxLinkFor(pending.email) : null;
+  const InboxIcon = inbox ? INBOX_ICONS[inbox.provider] : null;
   const codeExpired = Boolean(pending && now - pending.sentAt >= OTP_LIFETIME_MS);
   const resendSeconds = pending
     ? Math.max(0, Math.ceil((pending.sentAt + RESEND_WAIT_MS - now) / 1000))
@@ -201,14 +220,14 @@ export default function AuthPage() {
               <ArrowRight />
             </Button>
           </form>
-          {sent && inbox && (
+          {sent && inbox && InboxIcon && (
             <a
               className="mt-3 flex min-h-10 items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               href={inbox.url}
               target="_blank"
               rel="noopener noreferrer"
             >
-              <Mail className="size-4" aria-hidden="true" />
+              <InboxIcon size={16} className="size-4" aria-hidden="true" />
               Open {inbox.name}
               <ExternalLink className="size-3.5 text-muted-foreground" aria-hidden="true" />
             </a>

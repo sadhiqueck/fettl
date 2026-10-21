@@ -6,6 +6,7 @@ describe('inbox shortcuts', () => {
     expect(inboxLinkFor(' Person@Gmail.com ')).toEqual({
       name: 'Gmail',
       url: 'https://mail.google.com/',
+      provider: 'gmail',
     });
   });
 

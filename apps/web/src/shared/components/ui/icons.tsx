@@ -153,6 +153,27 @@ export function GoogleIcon({ size = 24, className, ...props }: IconProps) {
   );
 }
 
+export function GmailIcon({ size = 24, className, ...props }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} {...props}>
+      <path d="M3 18V6.5" stroke="#4285F4" strokeWidth="3" strokeLinecap="round" />
+      <path d="M3 6.5 12 13.5 21 6.5" stroke="#EA4335" strokeWidth="3" strokeLinejoin="round" />
+      <path d="M21 6.5V18" stroke="#34A853" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function OutlookIcon({ size = 24, className, ...props }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} {...props}>
+      <path d="M10 4h12v16H10z" fill="#0078D4" />
+      <path d="m10 9 6 4.5L22 9" stroke="#B7E4FF" strokeWidth="1.5" />
+      <path d="M2 6h12v12H2z" fill="#106EBE" />
+      <circle cx="8" cy="12" r="3.25" stroke="white" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
 /* ─── Shield / Auth Icon ─── */
 export function ShieldIcon({ size = 48, className, ...props }: IconProps) {
   return (
