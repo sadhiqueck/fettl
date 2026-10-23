@@ -8,7 +8,7 @@ function App() {
   return (
     <ThemeProvider>
       <TooltipProvider delayDuration={300}>
-        <Toaster position="bottom-right" />
+        <Toaster position="top-center" />
         <RouterProvider router={router} />
       </TooltipProvider>
     </ThemeProvider>
