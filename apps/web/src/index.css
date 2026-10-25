@@ -532,8 +532,36 @@
 .onboarding-optional summary { cursor:pointer; color:var(--foreground); font-weight:500; }
 .onboarding-actions { display:flex; align-items:center; justify-content:space-between; gap:15px; margin-top:auto; padding-top:18px; border-top:1px solid var(--border); }
 .onboarding-actions p { color:var(--muted-foreground); font-size:12px; }
-.onboarding-preview { display:grid; place-items:center; padding:32px; background:radial-gradient(circle at 70% 24%,#b9e4e6,transparent 42%),radial-gradient(circle at 25% 76%,#fff1c9,transparent 45%),linear-gradient(145deg,#d7efe6,#e7f4fa 55%,#f7f1df); }
-.onboarding-preview-card { width:min(100%,350px); border:1px solid #d9e1e8; border-radius:12px; background:var(--card); box-shadow:0 22px 42px -25px #3e64776b; transform:rotate(-2deg); }
+.onboarding-preview { display:flex; align-items:flex-end; min-width:0; padding:48px 0 0 42px; background:#edf3ee; }
+.dark .onboarding-preview { background:#202823; }
+.onboarding-preview-app { width:100%; min-height:540px; overflow:hidden; border:1px solid var(--border); border-right:0; border-bottom:0; border-radius:14px 0 0 0; background:var(--card); box-shadow:-10px 16px 38px -30px #334b3a80; }
+.onboarding-preview-bar { display:flex; align-items:center; justify-content:space-between; gap:8px; height:53px; padding:0 23px; border-bottom:1px solid var(--border); color:var(--muted-foreground); font-size:11px; }
+.onboarding-preview-brand { display:flex; align-items:center; gap:7px; color:var(--foreground); font-size:14px; font-weight:650; letter-spacing:-.025em; }
+.onboarding-preview-brand img { border-radius:6px; }
+.onboarding-preview-content { padding:27px 25px 30px; }
+.onboarding-preview-group { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.onboarding-preview-group h2 { font-size:20px; font-weight:650; letter-spacing:-.035em; }
+.onboarding-preview-group p { margin-top:3px; color:var(--muted-foreground); font-size:12px; }
+.onboarding-preview-members { display:flex; flex:none; padding-left:8px; }
+.onboarding-preview-members span { display:grid; place-items:center; width:29px; height:29px; margin-left:-8px; border:2px solid var(--card); border-radius:50%; background:#e5ebf3; color:#405065; font-size:11px; font-weight:650; }
+.onboarding-preview-members span:first-child { background:#f4e3a8; color:#5b4615; }
+.onboarding-preview-tabs { display:flex; gap:24px; margin-top:28px; border-bottom:1px solid var(--border); color:var(--muted-foreground); font-size:12px; }
+.onboarding-preview-tabs span { padding-bottom:12px; }
+.onboarding-preview-tabs .selected { margin-bottom:-1px; border-bottom:2px solid var(--foreground); color:var(--foreground); font-weight:600; }
+.onboarding-preview-list-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:24px 0 8px; font-size:12px; }
+.onboarding-preview-list-heading span { color:var(--muted-foreground); font-variant-numeric:tabular-nums; }
+.onboarding-preview-expense { display:flex; align-items:center; gap:11px; padding:13px 0; border-bottom:1px solid var(--border); }
+.onboarding-preview-expense-icon { display:grid; place-items:center; flex:none; width:34px; height:34px; border-radius:8px; background:#f2f4f6; color:#68727e; }
+.dark .onboarding-preview-expense-icon { background:#2b3532; color:#a8b6af; }
+.onboarding-preview-expense > div:nth-child(2) { display:grid; min-width:0; gap:2px; }
+.onboarding-preview-expense strong { overflow:hidden; font-size:12px; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
+.onboarding-preview-expense span { overflow:hidden; color:var(--muted-foreground); font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
+.onboarding-preview-expense b { margin-left:auto; font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.onboarding-preview-balance { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:23px; padding:14px 16px; border-radius:9px; background:#edf5ee; font-size:12px; }
+.onboarding-preview-balance strong { color:#236245; font-weight:650; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.dark .onboarding-preview-balance { background:#20362a; }
+.dark .onboarding-preview-balance strong { color:#83d5a0; }
+@media(max-width:900px) and (min-width:721px) { .onboarding-preview { padding-left:24px; } .onboarding-preview-content { padding-inline:18px; } }
 @media(max-width:720px) {
   .onboarding-page { justify-content:flex-start; gap:20px; padding:24px 16px; }
   .onboarding-card { display:block; min-height:0; }

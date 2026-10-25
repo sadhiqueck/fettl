@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { parsePhoneNumberFromString } from "libphonenumber-js";
-import { ArrowRight, Check, ReceiptText, Users } from "lucide-react";
+import { ArrowRight, ReceiptText } from "lucide-react";
 import { VPA_REGEX } from "@fettl/shared";
 import { useUpdateProfile, useUserProfile } from "@/shared/hooks/useUser";
 import { useUpload } from "@/shared/hooks/useUpload";
@@ -145,24 +145,58 @@ export default function OnboardingPage() {
           </form>
         </div>
         <div className="onboarding-preview" aria-hidden="true">
-          <div className="onboarding-preview-card">
-            <div className="flex items-center gap-3 border-b border-border p-4">
-              <div className="flex size-9 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
-                <Users size={17} />
-              </div>
-              <div>
-                <strong className="block text-sm">Weekend away</strong>
-                <span className="text-xs text-muted-foreground">4 members</span>
-              </div>
+          <div className="onboarding-preview-app">
+            <div className="onboarding-preview-bar">
+              <span className="onboarding-preview-brand">
+                <img src="/icon-192x192.png" width="24" height="24" alt="" />
+                Fettl
+              </span>
+              <span>Example group</span>
             </div>
-            <div className="grid gap-3 p-4">
-              <div className="flex items-center gap-3 rounded-lg border border-border p-3">
-                <ReceiptText size={16} className="text-muted-foreground" />
-                <span className="flex-1 text-sm">Shared expense</span>
-                <span className="text-sm font-medium tabular-nums">₹1,200</span>
+            <div className="onboarding-preview-content">
+              <div className="onboarding-preview-group">
+                <div>
+                  <h2>Weekend away</h2>
+                  <p>4 members</p>
+                </div>
+                <div className="onboarding-preview-members">
+                  <span>{name.trim().charAt(0).toUpperCase() || "Y"}</span>
+                  <span>A</span>
+                  <span>S</span>
+                  <span>M</span>
+                </div>
               </div>
-              <div className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-800">
-                <Check size={15} /> Everyone stays in sync
+              <div className="onboarding-preview-tabs">
+                <span className="selected">Expenses</span>
+                <span>Balances</span>
+              </div>
+              <div className="onboarding-preview-list-heading">
+                <strong>Recent expenses</strong>
+                <span>₹1,680 total</span>
+              </div>
+              <div className="onboarding-preview-expense">
+                <div className="onboarding-preview-expense-icon">
+                  <ReceiptText size={17} />
+                </div>
+                <div>
+                  <strong>Dinner</strong>
+                  <span>Paid by {name.trim() || "you"}</span>
+                </div>
+                <b>₹1,200</b>
+              </div>
+              <div className="onboarding-preview-expense">
+                <div className="onboarding-preview-expense-icon">
+                  <ReceiptText size={17} />
+                </div>
+                <div>
+                  <strong>Cab ride</strong>
+                  <span>Paid by Aisha</span>
+                </div>
+                <b>₹480</b>
+              </div>
+              <div className="onboarding-preview-balance">
+                <span>Your balance</span>
+                <strong>₹780 to receive</strong>
               </div>
             </div>
           </div>
