@@ -2,11 +2,13 @@ import { useState, type FormEvent } from "react";
 import {
   allocatePaise,
   createExpenseSchema,
+  VPA_REGEX,
   type CreateExpenseInput,
 } from "@fettl/shared";
 import { format } from "date-fns";
 import { Plus, Trash2 } from "lucide-react";
-import { useUserProfile } from "@/shared/hooks/useUser";
+import { toast } from "sonner";
+import { useUpdateProfile, useUserProfile } from "@/shared/hooks/useUser";
 import { useUpload } from "@/shared/hooks/useUpload";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
@@ -125,6 +127,7 @@ export function AddExpenseModal({
   expense,
 }: Props) {
   const { data: me } = useUserProfile();
+  const updateProfile = useUpdateProfile();
   const add = useAddExpense(groupId);
   const update = useUpdateExpense(groupId);
   const upload = useUpload(groupId);
@@ -151,7 +154,16 @@ export function AddExpenseModal({
   const [tax, setTax] = useState("");
   const [tip, setTip] = useState("");
   const [error, setError] = useState("");
-  const busy = add.isPending || update.isPending || upload.isUploading;
+  const [upiDraft, setUpiDraft] = useState("");
+  const [upiError, setUpiError] = useState("");
+  const [upiInputOpen, setUpiInputOpen] = useState(false);
+  const [upiDismissed, setUpiDismissed] = useState(false);
+  const busy = add.isPending || update.isPending || upload.isUploading || updateProfile.isPending;
+  const selectedPayer =
+    payer ||
+    (me && members.some((member) => member.id === me.id) ? me.id : "");
+  const suggestUpi =
+    !expense && !upiDismissed && me && selectedPayer === me.id && !me.vpa;
   const extras = cents(tax) + cents(tip);
   const total =
     method === "ITEMIZED"
@@ -169,6 +181,24 @@ export function AddExpenseModal({
       current.map((item) => (item.id === id ? { ...item, ...changes } : item)),
     );
   }
+  function saveUpi() {
+    const vpa = upiDraft.trim();
+    if (!VPA_REGEX.test(vpa)) {
+      setUpiError("Enter a UPI ID in the format name@bank.");
+      return;
+    }
+    setUpiError("");
+    updateProfile.mutate(
+      { vpa },
+      {
+        onSuccess: () => {
+          setUpiInputOpen(false);
+          toast.success("UPI ID saved");
+        },
+        onError: () => setUpiError("Couldn't save your UPI ID. Try again."),
+      },
+    );
+  }
   function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
@@ -183,7 +213,7 @@ export function AddExpenseModal({
     const result = createExpenseSchema.safeParse({
       title,
       amount: total,
-      paidById: payer,
+      paidById: selectedPayer,
       splits: parts,
       splitMethod: method,
       date: timestamp,
@@ -199,7 +229,7 @@ export function AddExpenseModal({
       const moneyChanged =
         method !== "EXACT" ||
         total !== Math.round(expense.amount * 100) ||
-        payer !== expense.paidById ||
+        selectedPayer !== expense.paidById ||
         parts.length !== expense.splits.length ||
         parts.some(
           (p) =>
@@ -268,7 +298,8 @@ export function AddExpenseModal({
             </label>
             <label>
               Paid by
-              <select value={payer} onChange={(e) => setPayer(e.target.value)}>
+              <select required value={selectedPayer} onChange={(e) => setPayer(e.target.value)}>
+                <option value="" disabled>Choose payer</option>
                 {members.map((m) => (
                   <option value={m.id} key={m.id}>
                     {m.name}
@@ -277,6 +308,48 @@ export function AddExpenseModal({
               </select>
             </label>
           </div>
+          {suggestUpi && (
+            <div className="rounded-lg border border-border bg-muted/35 px-4 py-3">
+              <p className="text-sm font-medium">Make settling up easier</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                Add your UPI ID so group members can pay you directly from their UPI app.
+              </p>
+              {upiInputOpen ? (
+                <div className="mt-3 grid gap-2">
+                  <label htmlFor="expense-upi" className="text-xs font-medium">Your UPI ID</label>
+                  <div className="flex gap-2">
+                    <Input
+                      id="expense-upi"
+                      value={upiDraft}
+                      onChange={(event) => {
+                        setUpiDraft(event.target.value);
+                        setUpiError("");
+                      }}
+                      placeholder="yourname@upi"
+                      autoCapitalize="none"
+                      autoComplete="off"
+                      maxLength={321}
+                      aria-invalid={Boolean(upiError)}
+                      aria-describedby={upiError ? "expense-upi-error" : undefined}
+                    />
+                    <Button type="button" size="sm" disabled={busy} onClick={saveUpi}>
+                      {updateProfile.isPending ? "Saving…" : "Save"}
+                    </Button>
+                  </div>
+                  {upiError && <p id="expense-upi-error" className="text-xs text-destructive" role="alert">{upiError}</p>}
+                </div>
+              ) : (
+                <div className="mt-3 flex items-center gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setUpiInputOpen(true)}>
+                    Add UPI ID
+                  </Button>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setUpiDismissed(true)}>
+                    Later
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
           <fieldset>
             <legend>Split the bill</legend>
             <label>
