@@ -16,6 +16,7 @@ import { createGroupSchema } from '@fettl/shared';
 import type { CreateGroupInput } from '@fettl/shared';
 import type { Group } from '@prisma/client';
 import { GroupRole } from '@prisma/client';
+import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { GetUser } from '../common/decorators/get-user.decorator';
 import { GroupRoleGuard } from './guards/group-role.guard';
@@ -25,6 +26,13 @@ type CreateGroupResponse = {
   message: string;
   group: Group;
 };
+
+function normalizeInviteCode(value: unknown): string {
+  if (typeof value !== 'string' || !/^[A-Z1-9]{6}$/i.test(value.trim())) {
+    throw new BadRequestException('Enter a valid six-character invite code');
+  }
+  return value.trim().toUpperCase();
+}
 
 @Controller('groups')
 export class GroupsController {
@@ -95,21 +103,29 @@ export class GroupsController {
     return this.groupsService.getExpensePage(groupId, userId, cursor);
   }
 
-  @Post('join')
+  @Post('invite/preview')
   @UseGuards(JwtAuthGuard)
-  async joinGroup(
-    @Body('inviteCode') inviteCode: string,
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  previewInvite(
+    @Body('inviteCode') inviteCode: unknown,
     @GetUser('id') userId: string,
   ) {
-    if (
-      typeof inviteCode !== 'string' ||
-      !/^[A-Z1-9]{6}$/i.test(inviteCode.trim())
-    ) {
-      throw new BadRequestException('Invite code is required');
-    }
+    return this.groupsService.previewInvite(
+      userId,
+      normalizeInviteCode(inviteCode),
+    );
+  }
+
+  @Post('join')
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  async joinGroup(
+    @Body('inviteCode') inviteCode: unknown,
+    @GetUser('id') userId: string,
+  ) {
     return this.groupsService.joinGroupUsingCode(
       userId,
-      inviteCode.trim().toUpperCase(),
+      normalizeInviteCode(inviteCode),
     );
   }
 

@@ -592,6 +592,38 @@ export class GroupsService {
     });
   }
 
+  async previewInvite(userId: string, inviteCode: string) {
+    const group = await this.prisma.group.findUnique({
+      where: { inviteCode },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        category: true,
+        _count: { select: { members: { where: { isActive: true } } } },
+        members: {
+          where: { userId, isActive: true },
+          select: { id: true },
+          take: 1,
+        },
+      },
+    });
+    if (!group) throw new NotFoundException('Invitation not found');
+    return {
+      group: {
+        id: group.id,
+        name: group.name,
+        description: group.description,
+        category: group.category,
+        memberCount: group._count.members,
+        alreadyMember: group.members.length > 0,
+        isFull:
+          group._count.members >=
+          this.configService.get<number>('MAX_GROUP_MEMBERS', 50),
+      },
+    };
+  }
+
   async joinGroupUsingCode(userId: string, inviteCode: string) {
     const group = await this.prisma.group.findUnique({ where: { inviteCode } });
     if (!group)
