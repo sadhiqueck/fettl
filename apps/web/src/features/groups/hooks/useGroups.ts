@@ -165,6 +165,32 @@ export function useCreateGroup() {
 
 /* ─── Join a group ─── */
 
+export interface InvitePreview {
+  group: {
+    id: string;
+    name: string;
+    description: string | null;
+    category: string;
+    memberCount: number;
+    alreadyMember: boolean;
+    isFull: boolean;
+  };
+}
+
+export function useInvitePreview(inviteCode: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['groups', 'invite-preview', inviteCode],
+    queryFn: async (): Promise<InvitePreview> => {
+      const { data } = await apiClient.post<InvitePreview>('/groups/invite/preview', { inviteCode });
+      return data;
+    },
+    enabled,
+    retry: false,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+  });
+}
+
 async function joinGroup(inviteCode: string) {
   const { data } = await apiClient.post("/groups/join", { inviteCode });
   return data;
@@ -178,9 +204,6 @@ export function useJoinGroup() {
     onSuccess: () => {
       // Invalidate to fetch the newly joined group
       queryClient.invalidateQueries({ queryKey: groupKeys.all });
-    },
-    onError: () => {
-      toast.error("Couldn't join the group. Please check the code.");
     },
   });
 }

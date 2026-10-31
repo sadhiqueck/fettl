@@ -16,7 +16,8 @@ import {
   Shapes,
 } from "lucide-react";
 import { CreateGroupModal } from "@/features/groups/components/CreateGroupModal";
-import { useGroups, useJoinGroup } from "@/features/groups/hooks/useGroups";
+import { useGroups } from "@/features/groups/hooks/useGroups";
+import { parseInviteCode } from "@/features/groups/lib/inviteCode";
 import { Button } from "@/shared/components/ui/button";
 import {
   Dialog,
@@ -41,7 +42,7 @@ export default function DashboardPage() {
   const [dialog, setDialog] = useState<"create" | "join" | null>(null);
   const [search, setSearch] = useState("");
   const [invite, setInvite] = useState("");
-  const join = useJoinGroup();
+  const [inviteError, setInviteError] = useState("");
   const navigate = useNavigate();
   const owed = groups.reduce(
     (total, g) => total + Math.max(0, g.userBalance),
@@ -57,7 +58,7 @@ export default function DashboardPage() {
   );
   const openJoin = () => {
     setInvite("");
-    join.reset();
+    setInviteError("");
     setDialog("join");
   };
 
@@ -212,19 +213,13 @@ export default function DashboardPage() {
               className="grid gap-3"
               onSubmit={(event) => {
                 event.preventDefault();
-                const code =
-                  invite
-                    .trim()
-                    .replace(/\/$/, "")
-                    .split("/")
-                    .pop()
-                    ?.toUpperCase() ?? "";
-                join.mutate(code, {
-                  onSuccess: (data) => {
-                    setDialog(null);
-                    navigate(`/groups/${data.group.id}`);
-                  },
-                });
+                const code = parseInviteCode(invite);
+                if (!code) {
+                  setInviteError("Enter a valid six-character code or invite link.");
+                  return;
+                }
+                setDialog(null);
+                navigate(`/groups/join/${code}`);
               }}
             >
               <Label htmlFor="invite-code">Invite link or code</Label>
@@ -232,14 +227,19 @@ export default function DashboardPage() {
                 id="invite-code"
                 required
                 value={invite}
-                onChange={(event) => setInvite(event.target.value)}
+                onChange={(event) => {
+                  setInvite(event.target.value);
+                  setInviteError("");
+                }}
                 autoComplete="off"
+                aria-invalid={Boolean(inviteError)}
+                aria-describedby={inviteError ? "invite-code-error" : undefined}
               />
-              {join.isError && (
-                <p role="alert">Check your invite code and try again.</p>
+              {inviteError && (
+                <p id="invite-code-error" role="alert" className="text-sm text-destructive">{inviteError}</p>
               )}
-              <Button type="submit" disabled={!invite.trim() || join.isPending}>
-                {join.isPending ? "Joining…" : "Join group"}
+              <Button type="submit" disabled={!invite.trim()}>
+                Review invitation
               </Button>
             </form>
           </DialogContent>
