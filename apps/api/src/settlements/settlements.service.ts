@@ -116,13 +116,7 @@ export class SettlementsService {
             select: { isActive: true },
           });
           if (receiver?.isActive) {
-            const limit = await groupPaymentLimit(
-              tx,
-              groupId,
-              { payerId: userId, receiverId },
-              true,
-            );
-            availableAmount = Math.min(share, limit);
+            availableAmount = share;
           }
         }
         return {
@@ -218,7 +212,10 @@ export class SettlementsService {
         }
       }
 
-      if (data.amount > (await groupPaymentLimit(tx, groupId, data, true))) {
+      if (
+        !expenseId &&
+        data.amount > (await groupPaymentLimit(tx, groupId, data, true))
+      ) {
         throw new ConflictException(
           'Group balances have changed. Review the current amount before recording payment.',
         );
