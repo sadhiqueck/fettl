@@ -109,7 +109,6 @@ export function ExpensePaymentPanel({
   );
   const isPaid = confirmed >= Math.round(shareAmount * 100);
   const amount = availableAmount / 100;
-  const limitedByBalance = availableAmount < Math.round(shareAmount * 100) - confirmed;
 
   return (
     <section className="space-y-2.5 border-y border-border py-4">
@@ -133,11 +132,7 @@ export function ExpensePaymentPanel({
           {availableAmount > 0 ? (
             <>
               <p className="text-sm text-muted-foreground">
-                {limitedByBalance ? (
-                  <>You can pay {formatCurrency(amount)} to {expense.paidBy} based on your group balance.</>
-                ) : (
-                  <>Pay {formatCurrency(amount)} to {expense.paidBy}.</>
-                )}
+                Pay {formatCurrency(amount)} to {expense.paidBy} for this expense.
               </p>
               {!receiverVpa && (
                 <p className="text-sm text-muted-foreground">{expense.paidBy} hasn’t added a UPI ID.</p>
@@ -175,7 +170,7 @@ export function ExpensePaymentPanel({
             </>
           ) : (
             <p className="text-sm text-muted-foreground">
-              Your current group balance has no payment available to {expense.paidBy}.
+              There’s no unpaid share available for this expense.
             </p>
           )}
         </>
