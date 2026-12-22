@@ -2,7 +2,7 @@ import { isDemo } from "@/features/demo/mode";
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 
 export const apiClient = axios.create({
-  baseURL: (import.meta.env.VITE_API_URL || "http://localhost:3000").replace(
+  baseURL: (import.meta.env.VITE_API_URL?.trim() || "http://localhost:3000").replace(
     /\/+$/,
     "",
   ),
