@@ -72,8 +72,10 @@ export function ProtectedRoute() {
 
 export function PublicRoute() {
   const { data: user, isLoading, isFetched, isError, error } = useUserProfile();
+  const { pathname } = useLocation();
 
-  if (isLoading && !isFetched) {
+  // The landing page is public even while the session check is pending.
+  if (pathname !== "/" && isLoading && !isFetched) {
     return (
       <div className="flex h-screen w-screen items-center justify-center bg-background">
         <Loader2 className="size-8 animate-spin text-primary" />

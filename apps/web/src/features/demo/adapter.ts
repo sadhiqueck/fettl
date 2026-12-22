@@ -10,6 +10,7 @@ import type {
   GroupSettlement,
 } from "@/features/groups/hooks/useGroups";
 import type { AnalyticsData } from "@/features/analytics/hooks/useAnalytics";
+import { goaTrip } from "./goa";
 
 const user = { id: "me", name: "You", avatarUrl: null, isOnboarded: true };
 type Payment = {
@@ -80,14 +81,12 @@ function seedGroups() {
   return [
     sampleGroup(
       "goa",
-      "Goa weekend",
+      goaTrip.name,
       "Travel",
-      ["Maya", "Arjun", "Leela"],
-      [
-        ["Beachside dinner", 2400, "Maya", "FOOD", 0],
-        ["Airport cab", 1200, "Arjun", "TRANSPORT", 1],
-        ["Villa booking", 9600, "me", "ACCOMMODATION", 3],
-      ],
+      [...goaTrip.friends],
+      goaTrip.bills.map(({ title, amount, payer, category, daysAgo }) => [
+        title, amount, payer, category, daysAgo,
+      ]),
       [
         {
           id: "villa",

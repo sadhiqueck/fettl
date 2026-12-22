@@ -9,10 +9,10 @@ import { ChatAppLayout } from "@/shared/components/layout/ChatAppLayout";
 import { withSuspense } from "@/shared/components/layout/withSuspense";
 import { RouteThemeMode } from "./RouteThemeMode";
 
-// AuthPage stays eager as it's the entry point most sessions hit first
-import AuthPage from "@/pages/AuthPage";
 import MagicLinkPage from "@/pages/MagicLinkPage";
 
+const LandingPage = lazy(() => import("@/pages/LandingPage"));
+const AuthPage = lazy(() => import("@/pages/AuthPage"));
 const DashboardPage = lazy(() => import("@/pages/DashboardPage"));
 const GroupDetailsPage = lazy(() => import("@/pages/GroupDetailsPage"));
 const AnalyticsPage = lazy(() => import("@/pages/AnalyticsPage"));
@@ -51,9 +51,9 @@ export const router = createBrowserRouter([
       {
         element: <PublicRoute />,
         children: [
-          { index: true, element: <Navigate to="/login" replace /> },
-          { path: "login", element: <AuthPage /> },
-          { path: "signup", element: <AuthPage /> },
+          { index: true, element: withSuspense(LandingPage) },
+          { path: "login", element: withSuspense(AuthPage) },
+          { path: "signup", element: withSuspense(AuthPage) },
         ],
       },
 

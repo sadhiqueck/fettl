@@ -133,3 +133,23 @@ it("offers a direct inbox link after sending a code to Gmail", async () => {
   expect(link.getAttribute("target")).toBe("_blank");
   expect(screen.getByLabelText("Verification code")).toBeTruthy();
 });
+
+it("shows the public home page during the session check, then redirects signed-in users", async () => {
+  vi.mocked(apiClient.get).mockResolvedValue({ data: { id: "user", isOnboarded: true } });
+
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <Routes>
+          <Route element={<PublicRoute />}>
+            <Route index element={<h1>Public home</h1>} />
+          </Route>
+          <Route path="/dashboard" element={<h1>Dashboard</h1>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+
+  expect(screen.getByRole("heading", { name: "Public home" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeTruthy();
+});

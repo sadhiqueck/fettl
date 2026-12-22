@@ -4,7 +4,7 @@ import { useTheme } from "@/context/ThemeContext";
 export function RouteThemeMode() {
   const { pathname } = useLocation();
   const { resolvedTheme } = useTheme();
-  const useLightMode = ["/login", "/signup", "/onboarding"].includes(pathname);
+  const useLightMode = ["/", "/login", "/signup", "/onboarding"].includes(pathname);
 
   useLayoutEffect(() => {
     const root = document.documentElement;

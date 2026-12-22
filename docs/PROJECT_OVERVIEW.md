@@ -667,6 +667,7 @@ Step 5: ✅ Real-time expense & chat notifications
 - [x] Advanced split methods (Exact, Percentage, Shares)
 
 **V3 — Upcoming Features:**
+- [ ] Last-used sign-in — show a “Last used” label next to Google or email after a successful sign-in with that method on the same browser. Store only the method locally and keep both options available.
 - [ ] Ghost Mode — add guests by name when splitting, mark as paid externally, optional claim link
 - [ ] Export group data (PDF/CSV)
 - [ ] Multi-currency support
