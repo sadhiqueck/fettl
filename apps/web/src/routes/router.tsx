@@ -1,3 +1,4 @@
+import { isDemo } from "@/features/demo/mode";
 import { lazy } from "react";
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import {
@@ -22,10 +23,23 @@ const TermsPage = lazy(() => import("@/pages/TermsPage"));
 const PrivacyPage = lazy(() => import("@/pages/PrivacyPage"));
 const NotFoundPage = lazy(() => import("@/pages/NotFoundPage"));
 
+const workspace = {
+  element: <ChatAppLayout />,
+  children: [
+    { path: "dashboard", element: withSuspense(DashboardPage) },
+    { path: "groups/:id", element: withSuspense(GroupDetailsPage) },
+    { path: "analytics", element: withSuspense(AnalyticsPage) },
+    ...(!isDemo ? [{ path: "profile", element: withSuspense(ProfilePage) }] : []),
+  ],
+};
+
 export const router = createBrowserRouter([
   {
     element: <RouteThemeMode />,
-    children: [
+    children: isDemo ? [
+      workspace,
+      { path: "*", element: <Navigate to="/dashboard" replace /> },
+    ] : [
       // Public static pages (no auth required)
       { path: "terms", element: withSuspense(TermsPage) },
       { path: "privacy", element: withSuspense(PrivacyPage) },
@@ -47,15 +61,7 @@ export const router = createBrowserRouter([
         element: <ProtectedRoute />,
         children: [
           { path: "onboarding", element: withSuspense(OnboardingPage) },
-          {
-            element: <ChatAppLayout />,
-            children: [
-              { path: "dashboard", element: withSuspense(DashboardPage) },
-              { path: "groups/:id", element: withSuspense(GroupDetailsPage) },
-              { path: "profile", element: withSuspense(ProfilePage) },
-              { path: "analytics", element: withSuspense(AnalyticsPage) },
-            ],
-          },
+          workspace,
         ],
       },
 
@@ -63,4 +69,4 @@ export const router = createBrowserRouter([
       { path: "*", element: withSuspense(NotFoundPage) },
     ],
   },
-]);
+], { basename: isDemo ? "/demo" : "/" });

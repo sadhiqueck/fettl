@@ -1,3 +1,4 @@
+import { isDemo } from "@/features/demo/mode";
 import { useState } from "react";
 import { ChevronDown, Users, Receipt, Wallet, Plus } from "lucide-react";
 import {
@@ -91,7 +92,7 @@ export function GroupInfoSidebar({ group, onInvite }: GroupInfoSidebarProps) {
             <Users size={16} className="text-primary" />
             {group.memberCount} {group.memberCount === 1 ? "member" : "members"}
           </h3>
-          <Tooltip>
+          {!isDemo && <Tooltip>
             <TooltipTrigger asChild>
               <button
                 aria-label="Invite member"
@@ -102,7 +103,7 @@ export function GroupInfoSidebar({ group, onInvite }: GroupInfoSidebarProps) {
               </button>
             </TooltipTrigger>
             <TooltipContent side="top">Invite member</TooltipContent>
-          </Tooltip>
+          </Tooltip>}
         </div>
 
         <div className="flex-1 overflow-y-auto space-y-2 -mx-1 px-1">

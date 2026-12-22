@@ -1,3 +1,4 @@
+import { isDemo } from "@/features/demo/mode";
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 
 export const apiClient = axios.create({
@@ -5,7 +6,13 @@ export const apiClient = axios.create({
     /\/+$/,
     "",
   ),
-  withCredentials: true,
+  withCredentials: !isDemo,
+  ...(isDemo && {
+    adapter: async (config: InternalAxiosRequestConfig) => {
+      const { demoAdapter } = await import("@/features/demo/adapter");
+      return demoAdapter(config);
+    },
+  }),
 });
 let refresh: Promise<unknown> | undefined;
 export function refreshSession() {

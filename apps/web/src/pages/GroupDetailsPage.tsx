@@ -1,3 +1,4 @@
+import { isDemo } from "@/features/demo/mode";
 import { SocketProvider } from "@/context/SocketProvider";
 import { useParams } from "react-router-dom";
 import { useGroup } from "@/features/groups/hooks/useGroups";
@@ -21,6 +22,8 @@ export default function GroupDetailsPage() {
       </div>
     );
   }
+
+  if (isDemo) return <GroupChatPanel key={group.id} group={group} />;
 
   return (
     <SocketProvider>

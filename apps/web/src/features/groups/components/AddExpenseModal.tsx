@@ -1,3 +1,4 @@
+import { isDemo } from "@/features/demo/mode";
 import { useState, type FormEvent } from "react";
 import {
   allocatePaise,
@@ -163,7 +164,7 @@ export function AddExpenseModal({
     payer ||
     (me && members.some((member) => member.id === me.id) ? me.id : "");
   const suggestUpi =
-    !expense && !upiDismissed && me && selectedPayer === me.id && !me.vpa;
+    !isDemo && !expense && !upiDismissed && me && selectedPayer === me.id && !me.vpa;
   const extras = cents(tax) + cents(tip);
   const total =
     method === "ITEMIZED"
@@ -508,7 +509,7 @@ export function AddExpenseModal({
             )}
           </fieldset>
           <details>
-            <summary>Category, date, notes and receipt</summary>
+            <summary>{isDemo ? "Category, date and notes" : "Category, date, notes and receipt"}</summary>
             <div className="editor-pair">
               <label>
                 Category
@@ -541,7 +542,7 @@ export function AddExpenseModal({
                 onChange={(e) => setNotes(e.target.value)}
               />
             </label>
-            <label>
+            {!isDemo && <label>
               Receipt image
               <Input
                 type="file"
@@ -558,7 +559,7 @@ export function AddExpenseModal({
                   }
                 }}
               />
-            </label>
+            </label>}
             {receipt && (
               <div>
                 <img

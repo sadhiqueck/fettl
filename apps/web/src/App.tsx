@@ -1,3 +1,4 @@
+import { isDemo } from "./features/demo/mode";
 import { RouterProvider } from "react-router-dom";
 import { Toaster } from "@/shared/components/ui/sonner";
 import { ThemeProvider } from "./context/ThemeProvider";
@@ -8,7 +9,7 @@ function App() {
   return (
     <ThemeProvider>
       <TooltipProvider delayDuration={300}>
-        <Toaster position="top-center" />
+        <Toaster position={isDemo ? "bottom-center" : "top-center"} />
         <RouterProvider router={router} />
       </TooltipProvider>
     </ThemeProvider>

@@ -1,3 +1,5 @@
+import { demoMessages, sendDemoMessage } from "@/features/demo/messages";
+import { isDemo } from "@/features/demo/mode";
 import { useEffect, useState, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSocket } from "@/context/SocketContext";
@@ -19,7 +21,9 @@ export interface ChatMessage {
 export function useChat(groupId: string) {
   const { socket, isConnected } = useSocket();
   const queryClient = useQueryClient();
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>(() =>
+    isDemo ? demoMessages(groupId) : [],
+  );
   const [hasMore, setHasMore] = useState(false);
 
   useEffect(() => {
@@ -86,6 +90,10 @@ export function useChat(groupId: string) {
   // Expose a simple function to send messages
   const sendMessage = useCallback(
     async (content: string, imageUrl?: string) => {
+      if (isDemo) {
+        setMessages(sendDemoMessage(groupId, content));
+        return;
+      }
       if (!socket?.connected) throw new Error("Chat is offline.");
       const reply = await socket
         .timeout(10000)
@@ -111,7 +119,7 @@ export function useChat(groupId: string) {
     hasMore,
     loadMore,
     sendMessage,
-    isConnected,
+    isConnected: isDemo || isConnected,
     setMessages,
   };
 }

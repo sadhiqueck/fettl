@@ -1,3 +1,4 @@
+import { isDemo } from "@/features/demo/mode";
 import { GroupInfoSidebar } from "@/shared/components/layout/GroupInfoSidebar";
 import { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
@@ -159,7 +160,7 @@ export function GroupChatPanel({ group }: GroupChatPanelProps) {
               <Button className="h-11 gap-1.5 px-2.5 sm:px-3.5" onClick={() => setIsAddExpenseOpen(true)}>
                 <Plus aria-hidden="true" /> Add expense
               </Button>
-              <DropdownMenu.Root>
+              {!isDemo && <DropdownMenu.Root>
                 <DropdownMenu.Trigger asChild>
                   <Button variant="ghost" size="icon-lg" aria-label="Group options" className="text-muted-foreground">
                     <MoreVertical className="size-5" aria-hidden="true" />
@@ -185,7 +186,7 @@ export function GroupChatPanel({ group }: GroupChatPanelProps) {
                     </DropdownMenu.Item>
                   </DropdownMenu.Content>
                 </DropdownMenu.Portal>
-              </DropdownMenu.Root>
+              </DropdownMenu.Root>}
             </div>
           </div>
         </header>
@@ -253,13 +254,13 @@ export function GroupChatPanel({ group }: GroupChatPanelProps) {
           groupName={group.name}
           members={group.members}
         />
-        <InviteMemberModal
+        {!isDemo && <InviteMemberModal
           isOpen={isInviteModalOpen}
           onOpenChange={setIsInviteModalOpen}
           groupId={group.id}
           groupName={group.name}
           inviteCode={group.inviteCode}
-        />
+        />}
         {editingExpense && (
           <AddExpenseModal
             groupName={group.name}

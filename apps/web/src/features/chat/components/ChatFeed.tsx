@@ -1,3 +1,4 @@
+import { isDemo } from "@/features/demo/mode";
 import {
   Fragment,
   useCallback,
@@ -304,7 +305,7 @@ export function ChatFeed({
                 accept="image/*"
                 className="hidden"
               />
-              <Tooltip>
+              {!isDemo && <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
                     type="button"
@@ -319,7 +320,7 @@ export function ChatFeed({
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>Attach image</TooltipContent>
-              </Tooltip>
+              </Tooltip>}
               <input
                 ref={inputRef}
                 type="text"

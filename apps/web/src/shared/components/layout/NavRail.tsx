@@ -1,3 +1,4 @@
+import { isDemo } from "@/features/demo/mode";
 import { NavLink, useLocation } from "react-router-dom";
 import { ChartNoAxesColumn, LayoutDashboard, UserRound } from "lucide-react";
 
@@ -19,7 +20,7 @@ export function NavRail() {
         <img src="/icon-192x192.png" alt="" width="32" height="32" /> Fettl
       </NavLink>
       <div className="workspace-links">
-        {destinations.map(({ path, label, icon: Icon }) => (
+        {destinations.filter(({ path }) => !isDemo || path !== "/profile").map(({ path, label, icon: Icon }) => (
           <NavLink
             key={path}
             to={path}

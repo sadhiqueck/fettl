@@ -1,3 +1,4 @@
+import { isDemo } from "@/features/demo/mode";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -67,14 +68,14 @@ export default function DashboardPage() {
       <div className="dashboard">
         <header className="dashboard-heading">
           <h1>Overview</h1>
-          <div className="flex flex-wrap gap-2">
+          {!isDemo && <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={openJoin}>
               <Link2 /> Join group
             </Button>
             <Button onClick={() => setDialog("create")}>
               <Plus /> Create group
             </Button>
-          </div>
+          </div>}
         </header>
         {isPending ? (
           <p role="status" className="state-panel">

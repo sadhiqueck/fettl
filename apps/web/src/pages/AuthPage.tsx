@@ -261,6 +261,12 @@ export default function AuthPage() {
             </div>
           ) : (
             <>
+              <Button asChild variant="outline" className="mt-3 min-h-10 w-full">
+                <a href="/demo">Try Demo <ArrowRight /></a>
+              </Button>
+              <p className="mt-2 text-center text-xs text-muted-foreground">
+                Explore sample groups without signing up.
+              </p>
               <p className="auth-switch">
                 {signup ? "Already have an account?" : "New to Fettl?"}{" "}
                 <Link to={signup ? "/login" : "/signup"}>
