@@ -5,7 +5,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { apiClient } from "@/shared/lib/apiClient";
-import type { CreateSettlementInput, ExpensePayments, ExpenseSplit } from "@fettl/shared";
+import type { Itemization, CreateSettlementInput, ExpensePayments, ExpenseSplit } from "@fettl/shared";
 export interface GroupMember {
   id: string;
   name: string;
@@ -35,6 +35,7 @@ export interface GroupExpense {
   amount: number;
   category: string;
   splitMethod: string;
+  itemization?: Itemization | null;
   paidBy: string;
   paidById: string;
   paidByAvatar?: string | null;

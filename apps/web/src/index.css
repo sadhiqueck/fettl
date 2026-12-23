@@ -581,10 +581,13 @@
 .expense-editor summary { cursor:pointer; font-size:13px; font-weight:500; }
 .editor-members>div { min-height:45px; display:flex; justify-content:space-between; align-items:center; gap:10px; border-bottom:1px solid var(--border); }
 .editor-members>div:last-child { border-bottom:0; }
-.editor-members label,.expense-editor .inline-choice { display:inline-flex; align-items:center; gap:8px; }
+.editor-members label { display:inline-flex; align-items:center; gap:8px; }
 .expense-editor input[type=checkbox] { width:16px; height:16px; accent-color:var(--insight); }
 .expense-editor input[type=number] { appearance:textfield; }
 .expense-editor input[type=number]::-webkit-inner-spin-button,.expense-editor input[type=number]::-webkit-outer-spin-button { appearance:none; margin:0; }
 .editor-members input[type=number] { width:95px; }
-.editor-item { display:grid; gap:12px; padding:12px; border:1px solid var(--border); border-radius:8px; background:var(--card); }
+.expense-editor fieldset.by-item { padding:0; border:0; background:transparent; grid-template-columns:minmax(0,1fr); }
+.expense-editor .by-item legend { padding:0 0 12px; }
+.expense-editor .by-item label { min-width:0; align-content:start; }
+.expense-editor .by-item input { height:44px; font-variant-numeric:tabular-nums; }
 @media(max-width:480px) { .editor-pair { grid-template-columns:1fr; } }

@@ -5,6 +5,7 @@ import { AddExpenseModal } from "./AddExpenseModal";
 
 const mocks = vi.hoisted(() => ({
   saveProfile: vi.fn(),
+  add: vi.fn(),
 }));
 
 vi.mock("@/shared/hooks/useUser", () => ({
@@ -15,7 +16,7 @@ vi.mock("@/shared/hooks/useUpload", () => ({
   useUpload: () => ({ uploadFile: vi.fn(), isUploading: false }),
 }));
 vi.mock("../hooks/useExpense", () => ({
-  useAddExpense: () => ({ mutate: vi.fn(), isPending: false }),
+  useAddExpense: () => ({ mutate: mocks.add, isPending: false }),
 }));
 vi.mock("../hooks/useExpenseActions", () => ({
   useUpdateExpense: () => ({ mutate: vi.fn(), isPending: false }),
@@ -66,4 +67,26 @@ it("offers an optional UPI ID when the expense creator is the payer", () => {
     target: { value: "friend" },
   });
   expect(screen.queryByText("Make settling up easier")).toBeNull();
+});
+
+it("shows item errors inline and submits the assigned shares in paise", () => {
+  render(
+    <AddExpenseModal isOpen onClose={() => {}} groupId="g" groupName="Flat"
+      members={["me", "Anu"].map((id) => ({ id, name: id, initial: id[0], color: "", avatarUrl: null }))} />
+  );
+  fireEvent.change(screen.getByLabelText("What was it for?"), { target: { value: "Lunch" } });
+  fireEvent.change(screen.getByLabelText("Split method"), { target: { value: "ITEMIZED" } });
+  const submit = screen.getByRole("button", { name: "Add expense" });
+  fireEvent.click(submit);
+  expect(screen.getByText("Choose who shared this item.")).toBeTruthy();
+  expect(mocks.add).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText("Item 1", { selector: "input" }), { target: { value: "Tea" } });
+  fireEvent.change(screen.getByLabelText("Price (₹)"), { target: { value: "10.01" } });
+  fireEvent.click(screen.getByRole("button", { name: "Everyone" }));
+  fireEvent.click(submit);
+  expect(mocks.add).toHaveBeenCalledWith(expect.objectContaining({
+    amount: 1001, splitMethod: "ITEMIZED",
+    splits: [{ userId: "me", amount: 501 }, { userId: "Anu", amount: 500 }],
+    itemization: { items: [{ name: "Tea", price: 1001, people: ["me", "Anu"] }], tax: 0, tip: 0 },
+  }), expect.anything());
 });

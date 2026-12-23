@@ -3,11 +3,13 @@ import { useState, type FormEvent } from "react";
 import {
   allocatePaise,
   createExpenseSchema,
+  itemizationSchema,
   VPA_REGEX,
   type CreateExpenseInput,
 } from "@fettl/shared";
 import { format } from "date-fns";
-import { Plus, Trash2 } from "lucide-react";
+import { ItemSplitEditor } from "./ItemSplitEditor";
+import { itemDraft, reviewItems } from "../lib/itemDraft";
 import { toast } from "sonner";
 import { useUpdateProfile, useUserProfile } from "@/shared/hooks/useUser";
 import { useUpload } from "@/shared/hooks/useUpload";
@@ -35,13 +37,6 @@ const methods: Record<Method, string> = {
 };
 const categories = createExpenseSchema.shape.category.removeDefault().options;
 const cents = (input: string) => Math.round(Number(input) * 100);
-const blankItem = () => ({
-  id: crypto.randomUUID(),
-  name: "",
-  price: "",
-  people: [] as string[],
-});
-type Item = ReturnType<typeof blankItem>;
 type Props = {
   isOpen: boolean;
   onClose: () => void;
@@ -56,31 +51,7 @@ function splitExpense(
   amount: number,
   people: string[],
   values: Record<string, string>,
-  items: Item[],
-  extras: number,
 ) {
-  if (method === "ITEMIZED") {
-    const amounts = new Map<string, number>();
-    for (const item of items) {
-      const price = cents(item.price);
-      if (!(price > 0) || !item.people.length)
-        throw new Error("Set a price and choose participants for every item.");
-      const parts = allocatePaise(
-        price,
-        item.people.map(() => 1),
-      );
-      item.people.forEach((id, index) =>
-        amounts.set(id, (amounts.get(id) ?? 0) + parts[index]),
-      );
-    }
-    if (!amounts.size || extras < 0)
-      throw new Error("Add at least one item with a positive price.");
-    const extraParts = allocatePaise(extras, [...amounts.values()]);
-    return [...amounts].map(([userId, part], index) => ({
-      userId,
-      amount: part + extraParts[index],
-    }));
-  }
   if (!people.length) throw new Error("Choose at least one participant.");
   const inputs = people.map((id) => Number(values[id] || 0));
   if (inputs.some((value) => !Number.isFinite(value) || value < 0))
@@ -141,8 +112,10 @@ export function AddExpenseModal({
   );
   const [notes, setNotes] = useState(expense?.notes ?? "");
   const [receipt, setReceipt] = useState(expense?.receiptUrl ?? "");
-  // Historical itemized receipts retain each member's final amount, including tax and tip.
-  const [method, setMethod] = useState<Method>(expense ? "EXACT" : "EQUAL");
+  // Older receipts have only the final per-person amounts.
+  const [method, setMethod] = useState<Method>(
+    expense?.itemization ? "ITEMIZED" : expense ? "EXACT" : "EQUAL",
+  );
   const [people, setPeople] = useState(
     expense?.splits.map((s) => s.userId) ?? members.map((m) => m.id),
   );
@@ -151,9 +124,8 @@ export function AddExpenseModal({
       expense?.splits.map((s) => [s.userId, String(s.amount)]) ?? [],
     ),
   );
-  const [items, setItems] = useState<Item[]>(() => [blankItem()]);
-  const [tax, setTax] = useState("");
-  const [tip, setTip] = useState("");
+  const [draft, setDraft] = useState(() => itemDraft(expense?.itemization));
+  const [attempted, setAttempted] = useState(false);
   const [error, setError] = useState("");
   const [upiDraft, setUpiDraft] = useState("");
   const [upiError, setUpiError] = useState("");
@@ -165,22 +137,14 @@ export function AddExpenseModal({
     (me && members.some((member) => member.id === me.id) ? me.id : "");
   const suggestUpi =
     !isDemo && !expense && !upiDismissed && me && selectedPayer === me.id && !me.vpa;
-  const extras = cents(tax) + cents(tip);
-  const total =
-    method === "ITEMIZED"
-      ? items.reduce((sum, item) => sum + cents(item.price), extras)
-      : cents(amount);
+  const review = method === "ITEMIZED" ? reviewItems(draft) : null;
+  const total = review ? review.total : cents(amount);
   let parts: CreateExpenseInput["splits"] = [];
   let splitError = "";
   try {
-    parts = splitExpense(method, total, people, values, items, extras);
+    parts = review ? review.splits : splitExpense(method, total, people, values);
   } catch (err) {
     splitError = err instanceof Error ? err.message : "Check your split.";
-  }
-  function patchItem(id: string, changes: Partial<Item>) {
-    setItems((current) =>
-      current.map((item) => (item.id === id ? { ...item, ...changes } : item)),
-    );
   }
   function saveUpi() {
     const vpa = upiDraft.trim();
@@ -203,6 +167,12 @@ export function AddExpenseModal({
   function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
+    if (review && !review.itemization) {
+      setAttempted(true);
+      const form = event.currentTarget;
+      requestAnimationFrame(() => form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+      return;
+    }
     if (splitError) {
       setError(splitError);
       return;
@@ -217,6 +187,7 @@ export function AddExpenseModal({
       paidById: selectedPayer,
       splits: parts,
       splitMethod: method,
+      itemization: review?.itemization,
       date: timestamp,
       category,
       notes: notes.trim(),
@@ -228,7 +199,8 @@ export function AddExpenseModal({
     }
     if (expense) {
       const moneyChanged =
-        method !== "EXACT" ||
+        (method !== "EXACT" && method !== "ITEMIZED") ||
+        JSON.stringify(review?.itemization) !== JSON.stringify(itemizationSchema.safeParse(expense.itemization).data) ||
         total !== Math.round(expense.amount * 100) ||
         selectedPayer !== expense.paidById ||
         parts.length !== expense.splits.length ||
@@ -264,12 +236,12 @@ export function AddExpenseModal({
         if (!open && !busy) onClose();
       }}
     >
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="p-4 sm:max-w-lg sm:p-6">
         <DialogHeader>
           <DialogTitle>{expense ? "Edit expense" : "Add expense"}</DialogTitle>
           <DialogDescription>{groupName}</DialogDescription>
         </DialogHeader>
-        <form className="expense-editor" onSubmit={submit}>
+        <form className="expense-editor min-w-0" onSubmit={submit}>
           <label>
             What was it for?
             <Input
@@ -282,7 +254,7 @@ export function AddExpenseModal({
           </label>
           <div className="editor-pair">
             <label>
-              Amount (₹)
+              {review ? "Calculated total (₹)" : "Amount (₹)"}
               <Input
                 required
                 type="number"
@@ -351,7 +323,7 @@ export function AddExpenseModal({
               )}
             </div>
           )}
-          <fieldset>
+          <fieldset className={review ? "by-item" : undefined}>
             <legend>Split the bill</legend>
             <label>
               Split method
@@ -359,6 +331,7 @@ export function AddExpenseModal({
                 value={method}
                 onChange={(e) => {
                   setMethod(e.target.value as Method);
+                  setAttempted(false);
                   setValues({});
                   setError("");
                 }}
@@ -370,7 +343,7 @@ export function AddExpenseModal({
                 ))}
               </select>
             </label>
-            {method !== "ITEMIZED" ? (
+            {!review ? (
               <div className="editor-members">
                 {members.map((m) => (
                   <div key={m.id}>
@@ -414,98 +387,13 @@ export function AddExpenseModal({
                 ))}
               </div>
             ) : (
-              <>
-                {items.map((item, i) => (
-                  <div className="editor-item" key={item.id}>
-                    <div className="editor-pair">
-                      <label>
-                        Item {i + 1}
-                        <Input
-                          placeholder="Item name"
-                          value={item.name}
-                          onChange={(e) =>
-                            patchItem(item.id, { name: e.target.value })
-                          }
-                        />
-                      </label>
-                      <label>
-                        Price (₹)
-                        <Input
-                          type="number"
-                          min=".01"
-                          step=".01"
-                          required
-                          value={item.price}
-                          onChange={(e) =>
-                            patchItem(item.id, { price: e.target.value })
-                          }
-                        />
-                      </label>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-3">
-                      {members.map((m) => (
-                        <label className="inline-choice" key={m.id}>
-                          <input
-                            type="checkbox"
-                            checked={item.people.includes(m.id)}
-                            onChange={(e) =>
-                              patchItem(item.id, {
-                                people: e.target.checked
-                                  ? [...item.people, m.id]
-                                  : item.people.filter((id) => id !== m.id),
-                              })
-                            }
-                          />
-                          {m.name}
-                        </label>
-                      ))}
-                      {items.length > 1 && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Remove item ${i + 1}`}
-                          onClick={() =>
-                            setItems(items.filter((row) => row.id !== item.id))
-                          }
-                        >
-                          <Trash2 />
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setItems([...items, blankItem()])}
-                >
-                  <Plus /> Add item
-                </Button>
-                <div className="editor-pair">
-                  <label>
-                    Tax (₹)
-                    <Input
-                      type="number"
-                      min="0"
-                      step=".01"
-                      value={tax}
-                      onChange={(e) => setTax(e.target.value)}
-                    />
-                  </label>
-                  <label>
-                    Tip (₹)
-                    <Input
-                      type="number"
-                      min="0"
-                      step=".01"
-                      value={tip}
-                      onChange={(e) => setTip(e.target.value)}
-                    />
-                  </label>
-                </div>
-              </>
+              <ItemSplitEditor
+                draft={draft}
+                change={setDraft}
+                members={members}
+                review={review}
+                attempted={attempted}
+              />
             )}
           </fieldset>
           <details>
@@ -583,7 +471,8 @@ export function AddExpenseModal({
               {error}
             </p>
           )}
-          <div className="flex justify-end gap-2">
+          <div className={review ? "sticky -bottom-4 z-10 -mx-4 flex flex-wrap items-center justify-end gap-2 border-t border-border bg-popover px-4 py-3 sm:-bottom-6 sm:-mx-6 sm:px-6" : "flex justify-end gap-2"}>
+            {review && <strong className="mr-auto tabular-nums">{formatCurrency(total / 100)}</strong>}
             <Button
               type="button"
               variant="outline"

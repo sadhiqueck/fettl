@@ -348,7 +348,10 @@ export const demoAdapter: AxiosAdapter = async (config) => {
           status: 409,
         });
       }
-      if (method === "patch") Object.assign(expense, body);
+      if (method === "patch") {
+        if (body.splitMethod && body.splitMethod !== "ITEMIZED") delete expense.itemization;
+        Object.assign(expense, body);
+      }
       else group.expenses = group.expenses.filter((e) => e.id !== id);
       return respond({});
     }

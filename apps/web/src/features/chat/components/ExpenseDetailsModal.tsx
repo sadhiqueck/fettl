@@ -104,6 +104,28 @@ export function ExpenseDetailsModal({
             />
           )}
 
+          {expense.itemization && (
+            <section className="grid gap-3 text-sm tabular-nums">
+              <h3 className="font-semibold">Items</h3>
+              {expense.itemization.items.map((item, index) => (
+                <div key={index} className="flex justify-between gap-3">
+                  <div className="min-w-0 wrap-anywhere">
+                    <p>{item.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {item.people.map((id) => expense.splits.find((s) => s.userId === id)?.name).join(", ")}
+                    </p>
+                  </div>
+                  <span>{formatCurrency(item.price / 100)}</span>
+                </div>
+              ))}
+              {(["tax", "tip"] as const).map((field) => expense.itemization![field] > 0 && (
+                <p key={field} className="flex justify-between capitalize">
+                  {field}<span>{formatCurrency(expense.itemization![field] / 100)}</span>
+                </p>
+              ))}
+            </section>
+          )}
+
           <section>
             <h3 className="mb-1 text-sm font-semibold">Split breakdown</h3>
             {expense.splits.length > 0 ? (
