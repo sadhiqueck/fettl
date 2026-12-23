@@ -20,22 +20,23 @@ Serve `apps/web/dist` with SPA fallback to index.html. Set `VITE_API_URL` before
 
 ## Deploy the API to Oracle
 
-Use the existing API checkout and process manager on the Oracle VM. The checkout must be on `main`, able to fetch `origin`, and writable by the deployment user. That user needs Node 22.12+, pnpm 10, Git, curl and flock on its SSH command path. Prisma reads `apps/api/.env` on the server. If your service supplies its database settings another way, export the same production `DATABASE_URL` for the deploy script.
+The original Oracle deployment runs PostgreSQL 16 locally on the Ubuntu VM. The checkout is `/opt/fettl`, and systemd starts `fettl-api.service` with the runtime settings in `/etc/fettl/api.env`. The checkout must be on `main`, able to fetch `origin`, and writable by the deployment user. That user needs Node 22.12+, pnpm 10, Git, curl and flock on its SSH command path.
 
-Create `~/.config/fettl/deploy-api.sh` under the Oracle deployment user's home directory. This example assumes your existing PM2 process is named `fettl-api` and listens on port 3000. Use the actual process name and port. For a systemd service, the restart function can instead run `sudo -n systemctl restart fettl-api.service` with permission to restart that specific unit. If Node or pnpm are installed under nvm, set their directory on `PATH` here so they are also available over non-interactive SSH.
+Create `~/.config/fettl/deploy-api.sh` under the Oracle deployment user's home directory with mode `0600`. Set `FETTL_MIGRATION_DATABASE_URL` using the existing database owner `fettl` and its URL-encoded password. The running API keeps using `fettl_app` from `/etc/fettl/api.env`. The deployment user needs permission to restart the specific systemd unit without a prompt. If Node or pnpm are installed under nvm, add their directory to `PATH` here for non-interactive SSH.
 
 ```bash
 FETTL_HEALTH_URL=http://127.0.0.1:3000/
+FETTL_MIGRATION_DATABASE_URL='postgresql://fettl:<url-encoded-password>@127.0.0.1:5432/fettl'
 
 restart_fettl_api() {
-  pm2 restart fettl-api
+  sudo -n systemctl restart fettl-api.service
 }
 ```
 
 For a manual release, run these commands on Oracle after your changes are on GitHub. Use the actual checkout path.
 
 ```bash
-cd /path/to/fettl
+cd /opt/fettl
 git pull --ff-only origin main
 bash scripts/deploy-api.sh "$PWD"
 ```

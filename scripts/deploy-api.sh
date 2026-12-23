@@ -12,6 +12,7 @@ config="${XDG_CONFIG_HOME:-$HOME/.config}/fettl/deploy-api.sh"
 source "$config"
 declare -F restart_fettl_api >/dev/null || fail "Define restart_fettl_api in $config"
 : "${FETTL_HEALTH_URL:?Set FETTL_HEALTH_URL in the deployment configuration}"
+: "${FETTL_MIGRATION_DATABASE_URL:?Set FETTL_MIGRATION_DATABASE_URL in the deployment configuration}"
 for command_name in git flock node pnpm curl; do
   command -v "$command_name" >/dev/null || fail "Missing command: $command_name"
 done
@@ -36,7 +37,7 @@ pnpm --filter @fettl/api prisma:generate
 pnpm --filter @fettl/api build
 
 printf 'Applying database migrations\n'
-pnpm --filter @fettl/api exec prisma migrate deploy
+DATABASE_URL="$FETTL_MIGRATION_DATABASE_URL" pnpm --filter @fettl/api exec prisma migrate deploy
 
 printf 'Restarting Fettl API\n'
 restart_fettl_api
