@@ -26,6 +26,7 @@ export interface GroupData {
   totalExpense: number;
   members: GroupMember[];
   lastActivity: string;
+  preview?: string;
   userBalance: number;
 }
 
@@ -120,7 +121,8 @@ export function useGroups() {
   return useQuery<GroupData[]>({
     queryKey: groupKeys.all,
     queryFn: fetchGroups,
-    staleTime: 1000 * 60 * 2, // Consider data fresh for 2 minutes
+    // Refresh snippets when returning from a conversation or resuming the app.
+    staleTime: 0,
     retry: 2,
   });
 }

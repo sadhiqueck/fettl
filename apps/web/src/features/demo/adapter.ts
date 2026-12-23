@@ -10,6 +10,7 @@ import type {
   GroupSettlement,
 } from "@/features/groups/hooks/useGroups";
 import type { AnalyticsData } from "@/features/analytics/hooks/useAnalytics";
+import { demoMessages } from "./messages";
 import { goaTrip } from "./goa";
 
 const user = { id: "me", name: "You", avatarUrl: null, isOnboarded: true };
@@ -318,8 +319,20 @@ export const demoAdapter: AxiosAdapter = async (config) => {
   });
   if (url === "/users/me" && method === "get") return respond(user);
   if (url === "/users/me/analytics") return respond(analytics());
-  if (url === "/groups" && method === "get")
-    return respond({ groups: groups.map(groupView) });
+  if (url === "/groups" && method === "get") {
+    const overview = groups.map((group) => {
+      const view = groupView(group);
+      const latest = demoMessages(group.id).at(-1);
+      if (latest && latest.createdAt >= view.lastActivity) {
+        view.preview = `${latest.user.name}: ${latest.content}`;
+        view.lastActivity = latest.createdAt;
+      } else {
+        view.preview = view.activity.at(-1)?.target;
+      }
+      return view;
+    });
+    return respond({ groups: overview.sort((a, b) => b.lastActivity.localeCompare(a.lastActivity)) });
+  }
   const [, resource, groupId, section, id, expenseId] = url?.split("/") ?? [];
   if (resource !== "groups")
     throw new Error("This action is unavailable in the demo.");

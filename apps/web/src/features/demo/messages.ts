@@ -21,7 +21,10 @@ function message(groupId: string, id: string, content: string): ChatMessage {
 export function demoMessages(groupId: string) {
   if (!threads.has(groupId)) {
     const [author, content] = prompts[groupId];
-    threads.set(groupId, [message(groupId, author, content)]);
+    const first = message(groupId, author, content);
+    const minutesAgo = groupId === "goa" ? 4 : groupId === "home" ? 28 : 90;
+    first.createdAt = new Date(Date.now() - minutesAgo * 60_000).toISOString();
+    threads.set(groupId, [first]);
   }
   return threads.get(groupId)!;
 }

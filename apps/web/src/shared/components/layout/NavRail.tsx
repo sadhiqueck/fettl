@@ -1,9 +1,9 @@
 import { isDemo } from "@/features/demo/mode";
 import { NavLink, useLocation } from "react-router-dom";
-import { ChartNoAxesColumn, LayoutDashboard, UserRound } from "lucide-react";
+import { ChartNoAxesColumn, MessagesSquare, UserRound } from "lucide-react";
 
 const destinations = [
-  { path: "/dashboard", label: "Overview", icon: LayoutDashboard },
+  { path: "/dashboard", label: "Overview", icon: MessagesSquare },
   { path: "/analytics", label: "Analytics", icon: ChartNoAxesColumn },
   { path: "/profile", label: "Profile", icon: UserRound },
 ];

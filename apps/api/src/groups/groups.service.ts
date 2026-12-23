@@ -212,6 +212,16 @@ export class GroupsService {
               balances: {
                 where: { userId },
               },
+              chatMessages: {
+                where: { isDeleted: false },
+                orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+                take: 1,
+                select: {
+                  createdAt: true,
+                  content: true,
+                  user: { select: { id: true, name: true } },
+                },
+              },
               activities: {
                 orderBy: { createdAt: 'desc' },
                 take: 1,
@@ -220,19 +230,6 @@ export class GroupsService {
           },
         },
         orderBy: { joinedAt: 'desc' },
-      });
-
-      // Sort in memory by last activity date descending
-      groupMemberships.sort((a, b) => {
-        const dateA =
-          a.group.activities.length > 0
-            ? new Date(a.group.activities[0].createdAt).getTime()
-            : new Date(a.group.updatedAt).getTime();
-        const dateB =
-          b.group.activities.length > 0
-            ? new Date(b.group.activities[0].createdAt).getTime()
-            : new Date(b.group.updatedAt).getTime();
-        return dateB - dateA;
       });
 
       // Optimization: Fetch all expense sums for these groups in one SQL query instead of loading objects
@@ -246,39 +243,49 @@ export class GroupsService {
         expenseSums.map((s) => [s.groupId, s._sum.amount || 0]),
       );
 
-      return groupMemberships.map((membership) => {
-        const g = membership.group;
-        const totalExpense = sumMap.get(g.id) || 0;
-        const userBalance = g.balances.length > 0 ? g.balances[0].balance : 0;
-        const lastActivityDate =
-          g.activities.length > 0 ? g.activities[0].createdAt : g.updatedAt;
+      return groupMemberships
+        .map((membership) => {
+          const g = membership.group;
+          const totalExpense = sumMap.get(g.id) || 0;
+          const userBalance = g.balances.length > 0 ? g.balances[0].balance : 0;
+          const activity = g.activities[0];
+          const message = g.chatMessages[0];
+          const latestIsMessage =
+            message && (!activity || message.createdAt >= activity.createdAt);
+          const lastActivity = (
+            latestIsMessage
+              ? message.createdAt
+              : (activity?.createdAt ?? g.updatedAt)
+          ).toISOString();
+          const metadata = activity?.metadata as {
+            expenseTitle?: string;
+          } | null;
+          const preview = latestIsMessage
+            ? `${message.user.id === userId ? 'You' : message.user.name}: ${message.content.trim() || 'Photo'}`
+            : metadata?.expenseTitle;
 
-        // Format relative time or simple date
-        const lastActivity = new Intl.DateTimeFormat('en-US', {
-          month: 'short',
-          day: 'numeric',
-        }).format(new Date(lastActivityDate));
-
-        return {
-          id: g.id,
-          name: g.name,
-          category: categoryMap[g.category] || 'Other',
-          totalExpense: totalExpense / 100, // Convert from paise/cents to standard unit
-          memberCount: g.members.length,
-          members: g.members.map((m) => {
-            const hash = hashString(m.userId);
-            return {
-              id: m.userId,
-              name: m.user.name,
-              initial: m.user.name.charAt(0).toUpperCase(),
-              color: COLORS[hash % COLORS.length],
-              avatarUrl: m.user.avatarUrl,
-            };
-          }),
-          lastActivity,
-          userBalance: userBalance / 100,
-        };
-      });
+          return {
+            id: g.id,
+            name: g.name,
+            category: categoryMap[g.category] || 'Other',
+            totalExpense: totalExpense / 100, // Convert from paise/cents to standard unit
+            memberCount: g.members.length,
+            members: g.members.map((m) => {
+              const hash = hashString(m.userId);
+              return {
+                id: m.userId,
+                name: m.user.name,
+                initial: m.user.name.charAt(0).toUpperCase(),
+                color: COLORS[hash % COLORS.length],
+                avatarUrl: m.user.avatarUrl,
+              };
+            }),
+            lastActivity,
+            preview: preview?.replace(/\s+/g, ' ').slice(0, 140),
+            userBalance: userBalance / 100,
+          };
+        })
+        .sort((a, b) => b.lastActivity.localeCompare(a.lastActivity));
     } catch (error) {
       console.error('Error fetching user groups:', error);
       throw new InternalServerErrorException('Failed to fetch user groups');
