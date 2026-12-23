@@ -24,6 +24,8 @@ import { WsJwtGuard } from './guards/ws-jwt.guard';
 import { PrismaService } from '../prisma/prisma.service';
 import { PushService } from '../push/push.service';
 
+const HISTORY_PAGE_SIZE = 20;
+
 @WebSocketGateway({
   maxHttpBufferSize: 32_768,
   cors: {
@@ -104,19 +106,19 @@ export class ChatGateway implements OnGatewayInit {
     void client.join(roomName);
     this.logger.log(`${client.data.user!.name} joined room: ${roomName}`);
 
-    // Fetch recent 50 messages
+    // One extra row tells us whether the next page exists.
     const history = await this.prisma.chatMessage.findMany({
       where: { groupId, isDeleted: false },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: 51,
+      take: HISTORY_PAGE_SIZE + 1,
       include: { user: { select: { id: true, name: true, avatarUrl: true } } },
     });
 
     // Send history to the client who just joined
-    const hasMore = history.length > 50;
+    const hasMore = history.length > HISTORY_PAGE_SIZE;
     client.emit('chatHistory', {
       groupId,
-      history: history.slice(0, 50).reverse(),
+      history: history.slice(0, HISTORY_PAGE_SIZE).reverse(),
       hasMore,
     });
 
@@ -159,14 +161,14 @@ export class ChatGateway implements OnGatewayInit {
       where: { groupId: payload.groupId, isDeleted: false },
       cursor: { id: payload.cursor },
       skip: 1,
-      take: 51,
+      take: HISTORY_PAGE_SIZE + 1,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       include: { user: { select: { id: true, name: true, avatarUrl: true } } },
     });
-    const hasMore = page.length > 50;
+    const hasMore = page.length > HISTORY_PAGE_SIZE;
     client.emit('olderMessages', {
       groupId: payload.groupId,
-      history: page.slice(0, 50).reverse(),
+      history: page.slice(0, HISTORY_PAGE_SIZE).reverse(),
       hasMore,
     });
     return { status: 'success' };

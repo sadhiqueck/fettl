@@ -86,9 +86,19 @@ export function ChatFeed({
   const inputRef = useRef<HTMLInputElement>(null);
   const followingLatest = useRef(true);
   const [showJump, setShowJump] = useState(false);
-  const [loadingMessages, setLoadingMessages] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const paging = useRef(false);
+  const lastScrollTop = useRef(0);
+  const anchor = useRef<{ row: HTMLElement; offset: number } | null>(null);
 
   const expenses = useExpensePages(group);
+  // Only show the contiguous part of the timeline. Otherwise a long gap
+  // between bills could hide a page of messages in the middle of the feed.
+  const oldestExpense = expenses.data?.pages.at(-1)?.expenses.at(-1);
+  const expenseCutoff = expenses.hasNextPage && oldestExpense ? Date.parse(oldestExpense.date) : -Infinity;
+  const messageCutoff = !expensesOnly && hasMore && messages.length ? Date.parse(messages[0].createdAt) : -Infinity;
+  const cutoff = Math.max(expenseCutoff, messageCutoff);
+  const moreMessages = messageCutoff > -Infinity && messageCutoff >= expenseCutoff;
   const feed = useMemo<FeedItem[]>(() => {
     const expenseData = expenses.data?.pages.flatMap((page) => page.expenses) ?? group.expenses;
     const distinctExpenses = new Map(expenseData.map((expense) => [expense.id, expense]));
@@ -102,8 +112,8 @@ export function ChatFeed({
         items.push({ type: "chat", data: message, date: new Date(message.createdAt) });
       }
     }
-    return items.sort((first, second) => first.date.getTime() - second.date.getTime());
-  }, [expenses.data, expensesOnly, group.expenses, messages]);
+    return items.filter((item) => item.date.getTime() >= cutoff).sort((first, second) => first.date.getTime() - second.date.getTime());
+  }, [expenses.data, expensesOnly, group.expenses, messages, cutoff]);
 
   const updateScrollPosition = useCallback(() => {
     const scroller = scrollerRef.current;
@@ -116,6 +126,7 @@ export function ChatFeed({
     const scroller = scrollerRef.current;
     if (!scroller) return;
     scroller.scrollTop = scroller.scrollHeight;
+    lastScrollTop.current = scroller.scrollTop;
     followingLatest.current = true;
     setShowJump(false);
   }, []);
@@ -136,16 +147,45 @@ export function ChatFeed({
     return () => observer.disconnect();
   }, [jumpToLatest, updateScrollPosition]);
 
-  const loadOlderMessages = async () => {
-    if (loadingMessages) return;
-    setLoadingMessages(true);
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    const saved = anchor.current;
+    if (!scroller || !saved) return;
+    // Measure the same row after React prepends history. New messages at the
+    // bottom must not affect this offset, even on browsers without anchoring.
+    scroller.scrollTop += saved.row.offsetTop - saved.offset;
+    lastScrollTop.current = scroller.scrollTop;
+    if (saved.row.offsetTop !== saved.offset) anchor.current = null;
+  }, [feed]);
+
+  const canLoad = cutoff > -Infinity && (moreMessages ? isConnected : !expenses.isFetching);
+  const loadOlder = async () => {
+    if (!canLoad || paging.current || loadingOlder) return;
+    const row = timelineRef.current?.querySelector<HTMLElement>('[data-slot="message"], [data-expense-row]');
+    if (row) anchor.current = { row, offset: row.offsetTop };
+    followingLatest.current = false;
+    paging.current = true;
+    setLoadingOlder(true);
     try {
-      await loadMore();
+      if (moreMessages) await loadMore();
+      else await expenses.fetchNextPage({ throwOnError: true });
     } catch {
-      toast.error("Couldn’t load older messages. Try again.");
+      anchor.current = null;
+      toast.error("Couldn’t load older entries. Try again.");
     } finally {
-      setLoadingMessages(false);
+      paging.current = false;
+      setLoadingOlder(false);
     }
+  };
+
+  const handleScroll = () => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    const upward = scroller.scrollTop < lastScrollTop.current;
+    lastScrollTop.current = scroller.scrollTop;
+    updateScrollPosition();
+    // Require upward movement so a short thread never drains every page on mount.
+    if (upward && scroller.scrollTop < 160) void loadOlder();
   };
 
   return (
@@ -156,32 +196,20 @@ export function ChatFeed({
           role="region"
           aria-label={expensesOnly ? "Expense history" : "Conversation history"}
           tabIndex={0}
-          onScroll={updateScrollPosition}
-          className="thread-scroll min-w-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          onScroll={handleScroll}
+          className="thread-scroll [overflow-anchor:none] min-w-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         >
           <div ref={timelineRef} className="thread-rail flex min-h-full flex-col py-5 sm:py-6">
-            {(expenses.hasNextPage || (!expensesOnly && hasMore)) && (
-              <div className="mb-4 flex flex-wrap justify-center gap-2">
-                {!expensesOnly && hasMore && (
-                  <Button
-                    variant="outline"
-                    className="min-h-11 text-xs"
-                    disabled={!isConnected || loadingMessages}
-                    onClick={loadOlderMessages}
-                  >
-                    {loadingMessages ? "Loading messages…" : "Load older messages"}
-                  </Button>
-                )}
-                {expenses.hasNextPage && (
-                  <Button
-                    variant="outline"
-                    className="min-h-11 text-xs"
-                    disabled={expenses.isFetchingNextPage}
-                    onClick={() => void expenses.fetchNextPage()}
-                  >
-                    {expenses.isFetchingNextPage ? "Loading expenses…" : "Load older expenses"}
-                  </Button>
-                )}
+            {cutoff > -Infinity && (
+              <div className="mb-4 flex justify-center">
+                <Button
+                  variant="outline"
+                  className="min-h-11 text-xs"
+                  disabled={!canLoad || loadingOlder}
+                  onClick={loadOlder}
+                >
+                  {loadingOlder ? "Loading history…" : expensesOnly ? "Load older expenses" : "Load older history"}
+                </Button>
               </div>
             )}
             {expenses.isError && (
@@ -231,7 +259,7 @@ export function ChatFeed({
                         </div>
                       )}
                       {item.type === "expense" ? (
-                        <div className="mb-3.5 sm:mb-4">
+                        <div data-expense-row className="mb-3.5 sm:mb-4">
                           <ExpenseMessageBubble
                             expense={item.data}
                             groupId={group.id}

@@ -372,6 +372,10 @@ export function useExpensePages(group: GroupDetailsData) {
   type Page = Pick<GroupDetailsData, "expenses" | "hasOlderExpenses">;
   return useInfiniteQuery({
     queryKey: [...groupKeys.detail(group.id), "expenses"],
+    // The group response already includes the first page. Drop older pages
+    // when leaving the feed so reopening it doesn't refetch the whole thread.
+    staleTime: 120_000,
+    gcTime: 0,
     initialPageParam: "",
     initialData: {
       pages: [
