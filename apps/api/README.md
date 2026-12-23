@@ -18,6 +18,37 @@ Run `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build`. Run `pnpm --fil
 
 Serve `apps/web/dist` with SPA fallback to index.html. Set `VITE_API_URL` before building. Run the API with `NODE_ENV=production`, HTTPS frontend and API URLs, and the configured secrets. Use `pnpm --filter @fettl/api start:prod` after migrations and build. WebSocket rooms currently run in one API process. Sign-in delivery, Google redirect URIs, private object storage, and optional push delivery need an acceptance check using the deployment's provider accounts.
 
+## Deploy the API to Oracle
+
+Use the existing API checkout and process manager on the Oracle VM. The checkout must be on `main`, able to fetch `origin`, and writable by the deployment user. That user needs Node 22.12+, pnpm 10, Git, curl and flock on its SSH command path. Prisma reads `apps/api/.env` on the server. If your service supplies its database settings another way, export the same production `DATABASE_URL` for the deploy script.
+
+Create `~/.config/fettl/deploy-api.sh` under the Oracle deployment user's home directory. This example assumes your existing PM2 process is named `fettl-api` and listens on port 3000. Use the actual process name and port. For a systemd service, the restart function can instead run `sudo -n systemctl restart fettl-api.service` with permission to restart that specific unit. If Node or pnpm are installed under nvm, set their directory on `PATH` here so they are also available over non-interactive SSH.
+
+```bash
+FETTL_HEALTH_URL=http://127.0.0.1:3000/
+
+restart_fettl_api() {
+  pm2 restart fettl-api
+}
+```
+
+For a manual release, run these commands on Oracle after your changes are on GitHub. Use the actual checkout path.
+
+```bash
+cd /path/to/fettl
+git pull --ff-only origin main
+bash scripts/deploy-api.sh "$PWD"
+```
+
+The script installs dependencies, builds the API, applies Prisma migrations, restarts the service, and checks the JSON status endpoint. If the build or migration fails, it exits before restarting. If the health check fails, inspect the process manager logs and rerun after fixing the cause. Keep a current database backup before the first automated release and follow the baseline instructions above if your database predates Prisma migration history.
+
+### Enable GitHub Actions deployment
+
+1. Set up a dedicated deployment SSH key for the Oracle non-root deploy user. Its public key goes in that user's `~/.ssh/authorized_keys`. The GitHub runner needs to be able to reach the Oracle SSH endpoint.
+2. Create a GitHub Actions environment named `production` and restrict deployments to the `main` branch. Add `ORACLE_SSH_KEY` with the private deploy key and `ORACLE_SSH_KNOWN_HOSTS` with the verified SSH host key line for the actual host and port. Verify the key against the VM or a trusted SSH connection.
+3. In repository **Settings → Secrets and variables → Actions → Variables**, set `ORACLE_SSH_HOST`, `ORACLE_SSH_USER` and `ORACLE_REPO_DIR` to the VM host, deploy user and absolute checkout path. Set `ORACLE_SSH_PORT` if it differs from 22. Set `ORACLE_API_DEPLOY_ENABLED` to `true` once SSH and the restart function are ready.
+4. In **Actions → Backend CI and Oracle deploy**, run the workflow on `main` for the first deploy. Subsequent backend or shared-package changes pushed to `main` deploy automatically after CI passes. The workflow builds and tests the API and applies Prisma migrations to a temporary database before connecting to Oracle.
+
 ## Auth environment checks
 
 | Environment | Frontend and API | Google authorized redirect URI | Session cookies |

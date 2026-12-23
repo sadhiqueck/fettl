@@ -1,0 +1,102 @@
+name: Backend CI and Oracle deploy
+
+on:
+  pull_request:
+    paths:
+      - 'apps/api/**'
+      - 'packages/shared/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'scripts/deploy-api.sh'
+      - '.github/workflows/backend.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/api/**'
+      - 'packages/shared/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'scripts/deploy-api.sh'
+      - '.github/workflows/backend.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: fettl_test
+          POSTGRES_USER: fettl_test
+          POSTGRES_PASSWORD: fettl_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fettl_test -d fettl_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://fettl_test:fettl_test@127.0.0.1:5432/fettl_test
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: bash -n scripts/deploy-api.sh
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm --filter @fettl/api... install --frozen-lockfile
+      - run: pnpm --filter @fettl/api prisma:generate
+      - run: pnpm --filter @fettl/api build
+      - run: pnpm --filter @fettl/api lint
+      - run: pnpm --filter @fettl/api test --runInBand
+      - run: pnpm --filter @fettl/api exec prisma migrate deploy
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.ORACLE_API_DEPLOY_ENABLED == 'true'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    concurrency:
+      group: oracle-api-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Deploy the verified commit over SSH
+        shell: bash
+        env:
+          ORACLE_SSH_HOST: ${{ vars.ORACLE_SSH_HOST }}
+          ORACLE_SSH_PORT: ${{ vars.ORACLE_SSH_PORT }}
+          ORACLE_SSH_USER: ${{ vars.ORACLE_SSH_USER }}
+          ORACLE_REPO_DIR: ${{ vars.ORACLE_REPO_DIR }}
+          ORACLE_SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+          ORACLE_SSH_KNOWN_HOSTS: ${{ secrets.ORACLE_SSH_KNOWN_HOSTS }}
+        run: |
+          : "${ORACLE_SSH_HOST:?Set ORACLE_SSH_HOST}"
+          : "${ORACLE_SSH_USER:?Set ORACLE_SSH_USER}"
+          : "${ORACLE_REPO_DIR:?Set ORACLE_REPO_DIR}"
+          : "${ORACLE_SSH_KEY:?Set ORACLE_SSH_KEY}"
+          : "${ORACLE_SSH_KNOWN_HOSTS:?Set ORACLE_SSH_KNOWN_HOSTS}"
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -f -- "$ssh_dir/key" "$ssh_dir/known_hosts"; rmdir -- "$ssh_dir"' EXIT
+          printf '%s\n' "$ORACLE_SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$ORACLE_SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          printf -v remote_command 'GIT_TERMINAL_PROMPT=0 bash -s -- %q %q' "$ORACLE_REPO_DIR" "$GITHUB_SHA"
+          ssh -T -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ssh_dir/known_hosts" \
+            -i "$ssh_dir/key" -p "${ORACLE_SSH_PORT:-22}" -l "$ORACLE_SSH_USER" \
+            -- "$ORACLE_SSH_HOST" "$remote_command" < scripts/deploy-api.sh
