@@ -249,8 +249,11 @@ export class ChatGateway implements OnGatewayInit {
     if (group) {
       void this.pushService
         .sendPushToGroupMembers(payload.groupId, user.id, {
-          title: `New message in ${group.name}`,
-          body: `${user.name}: ${payload.imageUrl ? 'sent an image' : payload.content}`,
+          title: group.name,
+          body: `${user.name}: ${payload.imageUrl ? 'sent an image' : payload.content}`
+            .replace(/\s+/g, ' ')
+            .slice(0, 180),
+          tag: `chat:${payload.groupId}`,
           icon: user.avatarUrl || '/icon-192x192.png',
           url: `/groups/${payload.groupId}`,
         })

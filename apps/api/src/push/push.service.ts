@@ -24,7 +24,13 @@ function isPushEndpoint(value: string) {
     return false;
   }
 }
-type PushPayload = { title: string; body: string; icon?: string; url: string };
+type PushPayload = {
+  title: string;
+  body: string;
+  icon?: string;
+  url: string;
+  tag?: string;
+};
 
 @Injectable()
 export class PushService implements OnModuleInit {
@@ -104,7 +110,11 @@ export class PushService implements OnModuleInit {
             endpoint: sub.endpoint,
             keys: { p256dh: sub.p256dh, auth: sub.auth },
           },
-          JSON.stringify(payload),
+          JSON.stringify({
+            ...payload,
+            // Keep notification history separate on shared devices.
+            tag: payload.tag ? `${payload.tag}:${userId}` : undefined,
+          }),
         );
       } catch (error: unknown) {
         if (

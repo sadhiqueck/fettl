@@ -44,3 +44,34 @@ it("handles a cold start, a closed tab or an unsafe destination", async () => {
   await click("https://other.test/groups/food");
   expect(clients.openWindow).toHaveBeenLastCalledWith(origin + "/");
 });
+
+it("combines bursts by conversation, keeps three lines and resets on dismissal", async () => {
+  const active = new Map();
+  const registration = {
+    getNotifications: async () => [...active.values()],
+    showNotification: vi.fn(async (title, options) => active.set(options.tag, { title, ...options })),
+  };
+  const { dispatch } = worker([], registration);
+  const send = (body, tag = "chat:trip:me") => dispatch("push", {
+    data: { json: () => ({ title: "Trip", body, tag, url: "/groups/trip" }) },
+  });
+  await Promise.all(["a", "b", "c", "d"].map((line) => send(line)));
+  await send("other", "chat:home:me");
+  await send("new user", "chat:trip:other");
+  await send("expense", null);
+  expect(active.size).toBe(4);
+  expect(active.get("chat:trip:me")).toMatchObject({
+    title: "Trip · 4 messages", body: "b\nc\nd", data: { url: "/groups/trip", count: 4 },
+  });
+  expect(active.get(undefined).body).toBe("expense");
+  active.clear();
+  await send("fresh");
+  expect(active.get("chat:trip:me").data.count).toBe(1);
+});
+
+it("still notifies when history is unavailable", async () => {
+  const showNotification = vi.fn();
+  const { dispatch } = worker([], { showNotification });
+  await dispatch("push", { data: { json: () => ({ tag: "chat:g:u", body: "hi", url: "/groups/g" }) } });
+  expect(showNotification).toHaveBeenCalledWith("Fettl", expect.objectContaining({ body: "hi", tag: "chat:g:u" }));
+});

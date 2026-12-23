@@ -48,29 +48,52 @@ self.addEventListener('fetch', (event) => {
   })());
 });
 
-self.addEventListener('push', (event) => {
-  let data = {};
-  if (event.data) {
-    try {
-      data = event.data.json();
-    } catch (e) {
-      data = { title: 'New Notification', body: event.data.text() };
-    }
-  }
+// Push events can overlap. Serialize the read/replace step so bursts don't
+// lose messages. The active notification is the only history we retain.
+let pendingPush = Promise.resolve();
 
+async function notify(data) {
+  const tag = data.tag;
+  const url = notificationTarget(data.url).pathname;
+  const body = data.body || 'You have a new message.';
+  let title = data.title || 'Fettl';
   const options = {
-    body: data.body || 'You have a new message.',
+    body,
     icon: data.icon || '/icon-192x192.png',
     badge: '/icon-192x192.png',
     vibrate: [200, 100, 200],
-    data: {
-      url: data.url || '/',
-    },
+    data: { url },
   };
 
-  event.waitUntil(
-    self.registration.showNotification(data.title || 'Fettl', options)
-  );
+  if (tag && url !== '/') {
+    let previous;
+    try {
+      const active = await self.registration.getNotifications({ tag });
+      previous = active.find((entry) => entry.tag === tag)?.data;
+    } catch {
+      // Browsers without notification history can still replace by tag.
+    }
+    const count = (previous?.count || 0) + 1;
+    const lines = [...(previous?.lines || []), body].slice(-3);
+    if (count > 1) title += ` · ${count} messages`;
+    options.tag = tag;
+    options.body = lines.join('\n');
+    options.data = { url, count, lines };
+  }
+
+  return self.registration.showNotification(title, options);
+}
+
+self.addEventListener('push', (event) => {
+  let data;
+  try {
+    data = event.data?.json();
+  } catch {
+    data = { body: event.data.text() };
+  }
+  const delivery = pendingPush.then(() => notify(data || {}));
+  pendingPush = delivery.catch(() => {});
+  event.waitUntil(delivery);
 });
 
 function notificationTarget(value) {
