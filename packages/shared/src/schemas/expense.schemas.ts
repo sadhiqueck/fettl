@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { itemizationSchema } from "./itemization";
 
 const splitSchema = z.object({
   userId: z.string().min(1),
@@ -43,6 +44,7 @@ export const createExpenseSchema = z.object({
     .regex(/^https?:\/\//)
     .optional(),
   splits: z.array(splitSchema).min(1),
+  itemization: itemizationSchema.optional(),
 });
 
 export const updateExpenseSchema = createExpenseSchema

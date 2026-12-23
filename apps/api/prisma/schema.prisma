@@ -180,6 +180,7 @@ model Expense {
   paidById    String
   groupId     String
   splitMethod SplitMethod     @default(EQUAL)
+  itemization Json?
   category    ExpenseCategory @default(OTHER)
   receiptUrl  String?
   notes       String?

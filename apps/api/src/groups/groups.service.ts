@@ -29,6 +29,7 @@ function expenseView(
     amount: exp.amount / 100,
     category: exp.category,
     splitMethod: exp.splitMethod,
+    itemization: exp.itemization,
     paidBy: exp.paidBy.id === userId ? 'You' : exp.paidBy.name,
     paidById: exp.paidBy.id,
     paidByAvatar: exp.paidBy.avatarUrl,

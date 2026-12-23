@@ -6,7 +6,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { allocatePaise } from '@fettl/shared';
+import { allocateItems, allocatePaise } from '@fettl/shared';
 import type { CreateExpenseInput, UpdateExpenseInput } from '@fettl/shared';
 import { Prisma } from '@prisma/client';
 import { withGroupLock } from '../groups/group-transaction';
@@ -93,7 +93,7 @@ export class ExpensesService {
     userId: string,
     data: Pick<
       CreateExpenseInput,
-      'splits' | 'splitMethod' | 'amount' | 'paidById'
+      'splits' | 'splitMethod' | 'amount' | 'paidById' | 'itemization'
     >,
   ) {
     const splits: CreateExpenseInput['splits'] = data.splits;
@@ -105,6 +105,19 @@ export class ExpensesService {
       throw new BadRequestException(
         'Each participant must appear once and shares must add up to the expense.',
       );
+    }
+    if (data.splitMethod === 'ITEMIZED') {
+      if (!data.itemization)
+        throw new BadRequestException('Provide the items for this expense.');
+      const expected = allocateItems(data.itemization);
+      const actual = new Map(splits.map((s) => [s.userId, s.amount]));
+      if (
+        expected.length !== splits.length ||
+        expected.some((s) => actual.get(s.userId) !== s.amount)
+      )
+        throw new BadRequestException('Shares do not match the items.');
+    } else if (data.itemization) {
+      throw new BadRequestException('Items require a by-item split.');
     }
     if (['PERCENTAGE', 'SHARES', 'EQUAL'].includes(data.splitMethod)) {
       const weights = splits.map((s) =>
@@ -212,10 +225,21 @@ export class ExpensesService {
   ) {
     return withGroupLock(this.prisma, groupId, async (tx) => {
       const old = await this.ownedExpense(tx, groupId, id, userId);
-      const { splits, amount, splitMethod, paidById, ...metadata } = data;
-      const financialChange = [splits, amount, splitMethod, paidById].some(
-        (field) => field !== undefined,
-      );
+      const {
+        splits,
+        amount,
+        splitMethod,
+        paidById,
+        itemization,
+        ...metadata
+      } = data;
+      const financialChange = [
+        splits,
+        amount,
+        splitMethod,
+        paidById,
+        itemization,
+      ].some((field) => field !== undefined);
       if (financialChange) {
         await checkExpensePayments(tx, id);
         if (!splits || !amount || !splitMethod || !paidById)
@@ -226,6 +250,7 @@ export class ExpensesService {
           splits,
           amount,
           splitMethod,
+          itemization,
           paidById,
         });
         await postBalances(tx, groupId, old, -1);
@@ -245,7 +270,15 @@ export class ExpensesService {
       }
       const updated = await tx.expense.update({
         where: { id },
-        data: { ...metadata, paidById, amount, splitMethod },
+        data: {
+          ...metadata,
+          paidById,
+          amount,
+          splitMethod,
+          itemization: financialChange
+            ? (itemization ?? Prisma.DbNull)
+            : undefined,
+        },
       });
       await tx.activityLog.create({
         data: {
