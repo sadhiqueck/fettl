@@ -17,7 +17,7 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
-    include: ["@fettl/shared"],
+    exclude: ["@fettl/shared"],
   },
   test: {
     environment: "node",
