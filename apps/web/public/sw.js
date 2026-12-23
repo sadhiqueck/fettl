@@ -73,35 +73,38 @@ self.addEventListener('push', (event) => {
   );
 });
 
+function notificationTarget(value) {
+  const home = new URL('/', self.location.origin);
+  try {
+    const url = new URL(value || '/', home);
+    if (url.origin === home.origin && /^\/groups\/[\w-]+$/.test(url.pathname)) return url;
+  } catch {
+    // Invalid links should still open Fettl.
+  }
+  return home;
+}
+
+async function openConversation(target) {
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const appWindows = windows.filter((client) => {
+    const url = new URL(client.url);
+    return url.origin === target.origin && !url.pathname.startsWith('/demo') && client.frameType !== 'nested';
+  });
+  const client = appWindows.find((window) => window.url === target.href) || appWindows[0];
+  if (client) {
+    try {
+      // A matching URL can still show another tab (e.g. Balances). Navigate
+      // even in that case so the conversation opens at its latest message.
+      const destination = await client.navigate(target.href);
+      if (destination) return await destination.focus();
+    } catch {
+      // The client may have closed between matchAll and navigation.
+    }
+  }
+  return self.clients.openWindow(target.href);
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-
-  const target = new URL(event.notification.data?.url || '/', self.location.origin);
-  const urlToOpen = target.origin === self.location.origin ? target.href : self.location.origin;
-
-  // This looks to see if the current is already open and focuses if it is
-  event.waitUntil(
-    clients
-      .matchAll({
-        type: 'window',
-        includeUncontrolled: true,
-      })
-      .then((windowClients) => {
-        let matchingClient = null;
-
-        for (let i = 0; i < windowClients.length; i++) {
-          const windowClient = windowClients[i];
-          if (windowClient.url === urlToOpen) {
-            matchingClient = windowClient;
-            break;
-          }
-        }
-
-        if (matchingClient) {
-          return matchingClient.focus();
-        } else {
-          return clients.openWindow(urlToOpen);
-        }
-      })
-  );
+  event.waitUntil(openConversation(notificationTarget(event.notification.data?.url)));
 });

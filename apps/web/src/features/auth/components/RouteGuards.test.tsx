@@ -153,3 +153,32 @@ it("shows the public home page during the session check, then redirects signed-i
   expect(screen.getByRole("heading", { name: "Public home" })).toBeTruthy();
   expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeTruthy();
 });
+
+it("resumes an expired chat link once after login", async () => {
+  vi.mocked(apiClient.get).mockRejectedValueOnce(
+    Object.assign(new AxiosError("Session expired"), { response: { status: 401 } }),
+  ).mockResolvedValue({ data: { id: "user", isOnboarded: true } });
+  function open(path: string) {
+    return render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route element={<ProtectedRoute />}>
+              <Route path="/dashboard" element={<h1>Dashboard</h1>} />
+              <Route path="/groups/weekend" element={<h1>Weekend chat</h1>} />
+            </Route>
+            <Route path="/login" element={<h1>Sign in</h1>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  }
+  const first = open("/groups/weekend");
+  await screen.findByText("Sign in");
+  first.unmount();
+  const second = open("/dashboard");
+  await screen.findByText("Weekend chat");
+  second.unmount();
+  open("/dashboard");
+  await screen.findByText("Dashboard");
+});

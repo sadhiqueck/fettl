@@ -6,6 +6,9 @@ import { FullAppSkeleton } from "@/shared/components/layout/FullAppSkeleton";
 import { isAxiosError } from "axios";
 import { Button } from "@/shared/components/ui/button";
 
+const pendingChatKey = "fettl:pending-chat";
+const chatPath = /^\/groups\/[\w-]+$/;
+
 export function ProtectedRoute() {
   const { data: user, isLoading, isError, error, refetch, isFetching } =
     useUserProfile();
@@ -22,11 +25,24 @@ export function ProtectedRoute() {
     return () => window.removeEventListener("pageshow", handlePageShow);
   }, []);
 
+  const signedOut = !isLoading && (isError
+    ? isAxiosError(error) && error.response?.status === 401
+    : !user);
+  // OTP, Google and onboarding all return to the dashboard in this tab.
+  const pendingChat = sessionStorage.getItem(pendingChatKey);
+  useEffect(() => {
+    if ((signedOut || (user && !user.isOnboarded)) && chatPath.test(location.pathname)) {
+      sessionStorage.setItem(pendingChatKey, location.pathname);
+    } else if (user?.isOnboarded && chatPath.test(location.pathname)) {
+      sessionStorage.removeItem(pendingChatKey);
+    }
+  }, [location.pathname, signedOut, user]);
+
   if (isLoading) {
     return <FullAppSkeleton />;
   }
 
-  if (isError && isAxiosError(error) && error.response?.status === 401) {
+  if (signedOut) {
     return <Navigate to="/login" replace />;
   }
 
@@ -66,6 +82,9 @@ export function ProtectedRoute() {
   const invite = sessionStorage.getItem("pendingInvite");
   if (user.isOnboarded && invite && /^[A-Z1-9]{6}$/i.test(invite)) {
     return <Navigate to={`/groups/join/${invite}`} replace />;
+  }
+  if (location.pathname === "/dashboard" && pendingChat && chatPath.test(pendingChat)) {
+    return <Navigate to={pendingChat} replace />;
   }
   return <Outlet />;
 }
