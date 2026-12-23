@@ -373,8 +373,16 @@ export function useReviewPayment(groupId: string) {
 
 export function useExpensePages(group: GroupDetailsData) {
   type Page = Pick<GroupDetailsData, "expenses" | "hasOlderExpenses">;
+  const client = useQueryClient();
+  const groupKey = groupKeys.detail(group.id);
   return useInfiniteQuery({
-    queryKey: [...groupKeys.detail(group.id), "expenses"],
+    queryKey: [...groupKey, "expenses"],
+    // A bill added from Overview can invalidate this group while it is closed.
+    // Inherit the original timestamp instead of granting stale data another two minutes.
+    initialDataUpdatedAt: () => {
+      const state = client.getQueryState(groupKey);
+      return state?.isInvalidated ? 0 : state?.dataUpdatedAt;
+    },
     // The group response already includes the first page. Drop older pages
     // when leaving the feed so reopening it doesn't refetch the whole thread.
     staleTime: 120_000,
