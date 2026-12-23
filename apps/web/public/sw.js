@@ -52,11 +52,17 @@ self.addEventListener('fetch', (event) => {
 // lose messages. The active notification is the only history we retain.
 let pendingPush = Promise.resolve();
 
+// Older APIs sent the same group URL for both chat and expense alerts.
+// Only the chat title identifies an untagged message. Group names can repeat.
+const legacyPrefix = 'New message in ';
+
 async function notify(data) {
-  const tag = data.tag;
   const url = notificationTarget(data.url).pathname;
-  const body = data.body || 'You have a new message.';
   let title = data.title || 'Fettl';
+  const legacy = !data.tag && title.startsWith(legacyPrefix) && url !== '/';
+  const legacyTag = `legacy-chat:${url}`;
+  const tag = legacy ? legacyTag : data.tag;
+  const body = data.body || 'You have a new message.';
   const options = {
     body,
     icon: data.icon || '/icon-192x192.png',
@@ -65,23 +71,36 @@ async function notify(data) {
     data: { url },
   };
 
-  if (tag && url !== '/') {
-    let previous;
-    try {
-      const active = await self.registration.getNotifications({ tag });
-      previous = active.find((entry) => entry.tag === tag)?.data;
-    } catch {
-      // Browsers without notification history can still replace by tag.
-    }
-    const count = (previous?.count || 0) + 1;
-    const lines = [...(previous?.lines || []), body].slice(-3);
-    if (count > 1) title += ` · ${count} messages`;
-    options.tag = tag;
-    options.body = lines.join('\n');
-    options.data = { url, count, lines };
+  if (!tag || url === '/') return self.registration.showNotification(title, options);
+
+  let active = [];
+  try {
+    // Include standalone alerts left by an older worker during an upgrade.
+    active = await self.registration.getNotifications();
+  } catch {
+    // Browsers without notification history can still replace by tag.
   }
 
-  return self.registration.showNotification(title, options);
+  const previous = active.find((entry) => entry.tag === tag)?.data;
+  const standalone = active.filter((entry) =>
+    !entry.tag && entry.title.startsWith(legacyPrefix) &&
+    notificationTarget(entry.data?.url).pathname === url
+  );
+  // Never carry unscoped text into a recipient-specific notification.
+  const older = legacy ? standalone : [];
+  const count = (previous?.count || 0) + older.length + 1;
+  const lines = [...older.map((entry) => entry.body), ...(previous?.lines || []), body]
+    .slice(-3)
+    .map((line) => line.replace(/\s+/g, ' ').slice(0, 180));
+  if (legacy) title = title.slice(legacyPrefix.length);
+  if (count > 1) title += ` · ${count} messages`;
+  options.tag = tag;
+  options.body = lines.join('\n');
+  options.data = { url, count, lines };
+
+  await self.registration.showNotification(title, options);
+  for (const entry of standalone) entry.close();
+  if (!legacy) active.find((entry) => entry.tag === legacyTag)?.close();
 }
 
 self.addEventListener('push', (event) => {
