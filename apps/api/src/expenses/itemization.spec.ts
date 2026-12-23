@@ -51,7 +51,7 @@ it.each([
 
 it('rejects tampered shares, missing items and mismatched totals before writing', async () => {
   const create = jest.fn();
-  const tx = { $queryRaw: async () => [{}], expense: { create } };
+  const tx = { $queryRaw: () => Promise.resolve([{}]), expense: { create } };
   const prisma = {
     $transaction: (work: (db: typeof tx) => unknown) => work(tx),
   };
