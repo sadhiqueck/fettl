@@ -50,7 +50,7 @@ jobs:
         with:
           persist-credentials: false
       - run: bash -n scripts/deploy-api.sh
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v5
       - uses: actions/setup-node@v6
         with:
           node-version: 22
