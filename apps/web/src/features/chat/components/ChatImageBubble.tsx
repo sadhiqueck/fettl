@@ -1,5 +1,6 @@
 import { memo, useCallback, useState } from "react";
-import { Download, ImageOff, Loader2, X, ZoomIn } from "lucide-react";
+import type { ChatImagePreview } from "@fettl/shared";
+import { Download, ImageIcon, RefreshCw, X, ZoomIn } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import {
   Dialog,
@@ -12,16 +13,30 @@ import {
 
 interface ChatImageBubbleProps {
   src: string;
+  preview?: ChatImagePreview | null;
   senderName: string;
 }
 
-type ImageLoadState = "loading" | "loaded" | "error";
+type ImageLoadState = "deferred" | "loading" | "loaded" | "error";
+
+function initialImageState(): ImageLoadState {
+  const { connection } = navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+  };
+  return connection?.saveData || ["slow-2g", "2g"].includes(connection?.effectiveType ?? "")
+    ? "deferred"
+    : "loading";
+}
 
 export const ChatImageBubble = memo(function ChatImageBubble({
   src,
+  preview,
   senderName,
 }: ChatImageBubbleProps) {
-  const [loadState, setLoadState] = useState<ImageLoadState>("loading");
+  const [loadState, setLoadState] = useState<ImageLoadState>(initialImageState);
+  const ratio = preview ? preview.width / preview.height : 4 / 3;
+  const loaded = loadState === "loaded";
+  const loading = loadState === "loading";
 
   const handleDownload = useCallback(async () => {
     try {
@@ -41,36 +56,53 @@ export const ChatImageBubble = memo(function ChatImageBubble({
     }
   }, [src]);
 
-  if (loadState === "error") {
-    return (
-      <p className="flex min-h-20 items-center gap-2 rounded-xl border border-border bg-card p-3 text-xs text-muted-foreground">
-        <ImageOff size={16} aria-hidden="true" /> Image unavailable
-      </p>
-    );
-  }
-
   return (
     <Dialog>
       <DialogTrigger asChild>
         <button
           type="button"
-          aria-label={`Open image from ${senderName}`}
-          disabled={loadState !== "loaded"}
-          className="group/image relative block min-h-11 max-w-full overflow-hidden rounded-xl border border-border bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          aria-label={`${loaded ? "Open" : loading ? "Loading" : loadState === "error" ? "Retry" : "Load"} image from ${senderName}`}
+          aria-busy={loading}
+          disabled={loading}
+          onClick={(event) => {
+            if (loaded) return;
+            // Let Radix open the viewer only once the original is ready.
+            event.preventDefault();
+            setLoadState("loading");
+          }}
+          style={{ width: Math.min(240, Math.max(128, 288 * ratio)), aspectRatio: ratio }}
+          className="group/image relative block max-h-72 min-h-24 max-w-full overflow-hidden rounded-xl border border-border bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          <img
-            src={src}
-            alt=""
-            className="block max-h-72 min-h-11 max-w-full object-contain"
-            loading="lazy"
-            onLoad={() => setLoadState("loaded")}
-            onError={() => setLoadState("error")}
-          />
-          {loadState === "loading" ? (
-            <span className="absolute inset-0 flex items-center justify-center bg-muted" aria-hidden="true">
-              <Loader2 size={18} className="motion-safe:animate-spin" />
+          {!loaded && (
+            <span
+              aria-hidden="true"
+              data-slot="image-placeholder"
+              className={`absolute inset-0 grid place-items-center bg-foreground/5 text-muted-foreground ${loading ? "motion-safe:animate-pulse" : ""}`}
+            >
+              {preview ? (
+                <img src={preview.src} alt="" className="size-full scale-110 object-cover blur-md" />
+              ) : loading && <ImageIcon size={24} />}
             </span>
-          ) : (
+          )}
+          {(loading || loaded) && (
+            <img
+              src={src}
+              alt=""
+              className={`absolute inset-0 size-full object-contain motion-safe:transition-opacity ${loaded ? "opacity-100" : "opacity-0"}`}
+              loading="lazy"
+              decoding="async"
+              onLoad={() => setLoadState("loaded")}
+              onError={() => setLoadState("error")}
+            />
+          )}
+          {!loading && !loaded && (
+            <span className="absolute inset-0 grid place-items-center">
+              <span className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-black/75 px-3 text-sm font-medium text-white">
+                {loadState === "error" ? <><RefreshCw size={16} /> Retry</> : <><Download size={16} /> Load image</>}
+              </span>
+            </span>
+          )}
+          {loaded && (
             <span className="absolute right-2 bottom-2 rounded-lg bg-black/65 p-2 text-white opacity-0 transition-opacity group-hover/image:opacity-100 group-focus-visible/image:opacity-100" aria-hidden="true">
               <ZoomIn size={16} />
             </span>

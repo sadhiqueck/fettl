@@ -309,6 +309,7 @@ model ChatMessage {
   userId    String
   content   String
   imageUrl  String?
+  imagePreview Json?
   createdAt DateTime @default(now())
   isDeleted Boolean  @default(false)
 

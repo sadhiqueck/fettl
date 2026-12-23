@@ -10,6 +10,7 @@ import {
 } from '@nestjs/websockets';
 import { Logger, UseGuards } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { chatImagePreviewSchema } from '@fettl/shared';
 import { trustedBrowserOrigin } from '../common/config/browser-origin';
 import type { IncomingMessage } from 'node:http';
 import { Server, Socket } from 'socket.io';
@@ -178,7 +179,12 @@ export class ChatGateway implements OnGatewayInit {
   async handleSendMessage(
     @ConnectedSocket() client: AuthSocket,
     @MessageBody()
-    payload: { groupId: string; content: string; imageUrl?: string },
+    payload: {
+      groupId: string;
+      content: string;
+      imageUrl?: string;
+      imagePreview?: unknown;
+    },
   ) {
     const user = client.data.user!;
     if (
@@ -193,8 +199,9 @@ export class ChatGateway implements OnGatewayInit {
     if (!payload.content.trim() && !payload.imageUrl) {
       throw new WsException('A message or image is required');
     }
-    if (payload.imageUrl) {
+    if (payload.imageUrl !== undefined) {
       try {
+        if (typeof payload.imageUrl !== 'string') throw new Error();
         const imageUrl = new URL(payload.imageUrl);
         if (imageUrl.protocol !== 'https:' && imageUrl.protocol !== 'http:') {
           throw new Error('Unsupported image URL protocol');
@@ -204,6 +211,10 @@ export class ChatGateway implements OnGatewayInit {
       }
     }
 
+    // A missing or unsupported preview shouldn't prevent image delivery.
+    const preview = payload.imageUrl
+      ? chatImagePreviewSchema.safeParse(payload.imagePreview)
+      : undefined;
     const membership = await this.prisma.groupMember.findFirst({
       where: { userId: user.id, groupId: payload.groupId, isActive: true },
       select: { id: true },
@@ -218,6 +229,7 @@ export class ChatGateway implements OnGatewayInit {
         userId: user.id,
         content: payload.content,
         imageUrl: payload.imageUrl,
+        imagePreview: preview?.success ? preview.data : undefined,
       },
       include: {
         user: { select: { id: true, name: true, avatarUrl: true } },

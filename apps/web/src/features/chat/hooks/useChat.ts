@@ -3,6 +3,7 @@ import { isDemo } from "@/features/demo/mode";
 import { useEffect, useState, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSocket } from "@/context/SocketContext";
+import type { ChatImagePreview } from "@fettl/shared";
 
 // Define the shape of our message
 export interface ChatMessage {
@@ -10,6 +11,7 @@ export interface ChatMessage {
   groupId: string;
   content: string;
   imageUrl?: string | null;
+  imagePreview?: ChatImagePreview | null;
   createdAt: string;
   user: {
     id: string;
@@ -89,7 +91,7 @@ export function useChat(groupId: string) {
 
   // Expose a simple function to send messages
   const sendMessage = useCallback(
-    async (content: string, imageUrl?: string) => {
+    async (content: string, imageUrl?: string, imagePreview?: ChatImagePreview) => {
       if (isDemo) {
         setMessages(sendDemoMessage(groupId, content));
         return;
@@ -97,7 +99,7 @@ export function useChat(groupId: string) {
       if (!socket?.connected) throw new Error("Chat is offline.");
       const reply = await socket
         .timeout(10000)
-        .emitWithAck("sendMessage", { groupId, content, imageUrl });
+        .emitWithAck("sendMessage", { groupId, content, imageUrl, imagePreview });
       if (reply?.status !== "delivered")
         throw new Error("Message delivery failed.");
     },

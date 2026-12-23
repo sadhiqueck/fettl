@@ -36,6 +36,7 @@ import { ChatBalances } from "./ChatBalances";
 import { ChatActivity } from "./ChatActivity";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { useChat } from "@/features/chat/hooks/useChat";
+import { createImagePreview } from "../lib/createImagePreview";
 
 const views = [
   { id: "conversation", label: "Conversation", icon: MessageCircle },
@@ -84,8 +85,11 @@ export function GroupChatPanel({ group }: GroupChatPanelProps) {
     setUploadPreview(localPreview);
 
     try {
-      const fileUrl = await uploadFile(file);
-      await sendMessage("", fileUrl);
+      const [fileUrl, preview] = await Promise.all([
+        uploadFile(file),
+        createImagePreview(localPreview),
+      ]);
+      await sendMessage("", fileUrl, preview);
       toast.success("Image sent");
     } catch {
       toast.error("The image could not be sent. Please try again.");

@@ -386,7 +386,12 @@ function ChatTextMessage({
         )}
         {message.imageUrl && (
           <div data-slot="chat-image" className="max-w-[85%] sm:max-w-60">
-            <ChatImageBubble src={message.imageUrl} senderName={message.user.name} />
+            <ChatImageBubble
+              key={message.imageUrl}
+              src={message.imageUrl}
+              preview={message.imagePreview}
+              senderName={message.user.name}
+            />
           </div>
         )}
         {message.content.trim() && (
